@@ -1,31 +1,41 @@
-/* 1분 한국어 · 숏폼 쉐도잉 프로토타입
+/* 1분 한국어 · 숏폼 쉐도잉 프로토타입 (세로 피드 UI)
+ *
+ * 화면 구성
+ *  - 세로 전체화면 피드. 아래로 스와이프하면 다음 영상 (CSS scroll-snap)
+ *  - 영상은 숏폼처럼 계속 재생되고, 지금 나오는 문장이 자막으로 뜸
+ *  - 오른쪽 버튼: 따라하기 / 반복 / 속도 / 번역 / 문장 목록
+ *  - 문장 목록과 결과는 바텀시트로 뜸
+ *
  * 쓰는 브라우저 API
- *  - HTMLVideoElement: 문장 구간 재생·반복·속도 조절
- *  - MediaDevices.getUserMedia + MediaRecorder: 내 목소리 녹음
+ *  - HTMLVideoElement: 문장 구간 반복·속도 조절
+ *  - IntersectionObserver: 지금 화면에 있는 영상만 재생
+ *  - getUserMedia + MediaRecorder: 내 목소리 녹음
  *  - Web Speech API (SpeechRecognition, ko-KR): 내가 말한 문장 → 텍스트
- *  - Web Audio API (decodeAudioData): 원어민 음성과 내 녹음의 억양(피치) 추출
+ *  - Web Audio API (decodeAudioData): 원어민과 내 억양(피치) 추출
  */
 (() => {
   const $ = (id) => document.getElementById(id);
   const els = {
-    home: $("home"), practice: $("practice"), backBtn: $("backBtn"),
-    lessonList: $("lessonList"), video: $("video"), progress: $("progress"),
-    counter: $("counter"), ko: $("ko"), en: $("en"), note: $("note"), toggleEn: $("toggleEn"),
-    prevBtn: $("prevBtn"), playBtn: $("playBtn"), nextBtn: $("nextBtn"),
-    loopBtn: $("loopBtn"), speedBtn: $("speedBtn"),
-    recBtn: $("recBtn"), recLabel: $("recLabel"), recHint: $("recHint"),
-    result: $("result"), scoreText: $("scoreText"), scorePitch: $("scorePitch"),
-    diff: $("diff"), pitch: $("pitch"),
+    feed: $("feed"), feedPos: $("feedPos"), splash: $("splash"), startBtn: $("startBtn"),
+    recOverlay: $("recOverlay"), recStage: $("recStage"), recSentence: $("recSentence"),
+    recStop: $("recStop"), recCancel: $("recCancel"),
+    listSheet: $("listSheet"), sentenceList: $("sentenceList"),
+    resultSheet: $("resultSheet"), resultTarget: $("resultTarget"),
+    scoreText: $("scoreText"), scorePitch: $("scorePitch"), diff: $("diff"), pitch: $("pitch"),
     playNative: $("playNative"), playMine: $("playMine"), playBoth: $("playBoth"),
-    sentenceList: $("sentenceList"), toast: $("toast"),
+    retryBtn: $("retryBtn"), nextSentBtn: $("nextSentBtn"), scrim: $("scrim"), toast: $("toast"),
   };
 
   const SPEEDS = [1, 0.75, 0.5];
   const state = {
-    lesson: null, idx: 0, loop: true, speedIdx: 0, showEn: false,
-    playing: false, segToken: 0,
-    nativeBuffer: null, nativeBufferFor: null,
-    stream: null, rec: null, recState: "idle", // idle | listening | recording
+    started: false,
+    active: null,          // 지금 화면에 있는 릴
+    loop: false, loopIdx: 0,
+    speedIdx: 0, showEn: false,
+    mode: "watch",         // watch | listen | record | result
+    listenDone: null,      // 원어민 한 번 듣기가 끝나면 호출
+    native: new Map(),     // lessonId → AudioBuffer
+    stream: null, rec: null,
     myBlobUrl: null, myBuffer: null,
   };
 
@@ -35,141 +45,273 @@
     set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
   };
   const doneKey = (lid) => `1min:done:${lid}`;
+  const doneSet = (lid) => new Set(store.get(doneKey(lid), []));
 
-  /* ---------- 공통 ---------- */
   function toast(msg, ms = 2600) {
     els.toast.textContent = msg; els.toast.hidden = false;
     clearTimeout(toast._t); toast._t = setTimeout(() => (els.toast.hidden = true), ms);
   }
   const fmt = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, "0")}`;
-  const cur = () => state.lesson.sentences[state.idx];
 
-  /* ---------- 홈 ---------- */
-  function renderHome() {
-    els.lessonList.innerHTML = "";
-    for (const l of window.LESSONS) {
-      const done = store.get(doneKey(l.id), []).length;
-      const li = document.createElement("li");
-      li.innerHTML = `
-        <button class="lesson">
-          <img src="${l.poster}" alt="">
-          <div>
-            <h3>${l.title}</h3>
-            <p>${l.subtitle}</p>
-            <div class="meta">
-              <span class="pill">${l.sentences.length}문장</span>
-              <span class="pill">${l.level}</span>
-              ${done ? `<span class="pill done">✓ ${done}/${l.sentences.length}</span>` : ""}
-            </div>
-          </div>
-        </button>`;
-      li.querySelector("button").onclick = () => openLesson(l);
-      els.lessonList.appendChild(li);
+  /* ---------- 아이콘 ---------- */
+  const ICON = {
+    mic: '<svg viewBox="0 0 24 24"><path d="M12 15a3 3 0 0 0 3-3V6a3 3 0 1 0-6 0v6a3 3 0 0 0 3 3Zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-2.08A7 7 0 0 0 19 12h-2Z"/></svg>',
+    loop: '<svg viewBox="0 0 24 24"><path d="M7 7h10v3l4-4-4-4v3H5v6h2V7Zm10 10H7v-3l-4 4 4 4v-3h12v-6h-2v4Z"/></svg>',
+    list: '<svg viewBox="0 0 24 24"><path d="M4 6h2v2H4V6Zm4 0h12v2H8V6Zm-4 5h2v2H4v-2Zm4 0h12v2H8v-2Zm-4 5h2v2H4v-2Zm4 0h12v2H8v-2Z"/></svg>',
+  };
+
+  /* ---------- 피드 만들기 ---------- */
+  const reels = [];
+  function buildFeed() {
+    window.LESSONS.forEach((lesson, i) => {
+      const el = document.createElement("section");
+      el.className = "reel";
+      el.innerHTML = `
+        <video playsinline loop preload="auto" poster="${lesson.poster}"></video>
+        <div class="tapzone"></div>
+        <div class="pause-ind">▶</div>
+        <div class="caption empty">
+          <span class="loop-badge">🔁 <span class="loop-n"></span></span>
+          <p class="cap-ko"></p>
+          <p class="cap-en"></p>
+          <p class="cap-note"></p>
+          <div class="cap-nav"><button data-nav="-1">‹ 이전 문장</button><button data-nav="1">다음 문장 ›</button></div>
+        </div>
+        <aside class="rail">
+          <button class="shadow" data-act="shadow"><span class="ic">${ICON.mic}</span><span class="lbl">따라하기</span></button>
+          <button data-act="loop"><span class="ic">${ICON.loop}</span><span class="lbl">반복</span></button>
+          <button data-act="speed"><span class="ic"><span class="txt-ic">1×</span></span><span class="lbl">속도</span></button>
+          <button data-act="en"><span class="ic"><span class="txt-ic">EN</span></span><span class="lbl">번역</span></button>
+          <button data-act="list"><span class="ic">${ICON.list}</span><span class="lbl">문장</span></button>
+        </aside>
+        <div class="info"><h2>${lesson.title}</h2><p>${lesson.subtitle} · ${lesson.level}</p></div>
+        <div class="segbar">${lesson.sentences.map(() => "<span></span>").join("")}</div>`;
+      const r = {
+        i, lesson, el,
+        video: el.querySelector("video"),
+        caption: el.querySelector(".caption"),
+        ko: el.querySelector(".cap-ko"), en: el.querySelector(".cap-en"), note: el.querySelector(".cap-note"),
+        loopN: el.querySelector(".loop-n"),
+        segs: [...el.querySelectorAll(".segbar span")],
+        btn: Object.fromEntries([...el.querySelectorAll(".rail button")].map((b) => [b.dataset.act, b])),
+        shownIdx: -2,
+      };
+      el.querySelector(".tapzone").onclick = () => togglePlay();
+      el.querySelector(".rail").onclick = (e) => {
+        const b = e.target.closest("button"); if (b) onRail(b.dataset.act);
+      };
+      el.querySelector(".cap-nav").onclick = (e) => {
+        const b = e.target.closest("button"); if (b) stepSentence(+b.dataset.nav);
+      };
+      r.ready = prepareMedia(r);
+      reels.push(r);
+      els.feed.appendChild(el);
+    });
+
+    const end = document.createElement("section");
+    end.className = "reel end";
+    end.innerHTML = `<div class="end-inner">
+        <span class="logo big"><b>1분</b> 한국어</span>
+        <h2>오늘의 숏폼은 여기까지!</h2>
+        <p>새 영상이 곧 추가될 예정이에요.<br>위로 올려서 다시 연습해 보세요.</p>
+        <button class="primary-btn" id="backTop">처음 영상으로</button></div>`;
+    els.feed.appendChild(end);
+    end.querySelector("#backTop").onclick = () => els.feed.scrollTo({ top: 0, behavior: "smooth" });
+
+    // 화면의 60% 이상 보이는 릴을 활성화
+    const io = new IntersectionObserver((entries) => {
+      for (const e of entries) {
+        if (!e.isIntersecting) continue;
+        const r = reels.find((x) => x.el === e.target);
+        if (r) activate(r);
+        else { // 마지막 카드
+          deactivateAll();
+          els.feedPos.textContent = "";
+        }
+      }
+    }, { root: els.feed, threshold: 0.6 });
+    reels.forEach((r) => io.observe(r.el));
+    io.observe(end);
+  }
+
+  function deactivateAll() {
+    cancelShadow(); closeSheets(true);
+    for (const r of reels) { r.video.pause(); r.el.classList.remove("paused", "looping"); }
+    state.active = null;
+  }
+
+  function activate(r) {
+    if (state.active === r) return;
+    deactivateAll();
+    state.active = r;
+    state.loop = false; state.loopIdx = 0;
+    r.shownIdx = -2;
+    r.video.currentTime = 0;
+    r.video.playbackRate = SPEEDS[state.speedIdx];
+    syncRail();
+    paintDone();
+    els.feedPos.textContent = `${r.i + 1} / ${reels.length}`;
+    r.ready.then(() => {
+      if (state.active !== r) return;
+      r.video.currentTime = 0;
+      if (state.started) r.video.play().catch(() => r.el.classList.add("paused"));
+    });
+  }
+
+  /* ---------- 재생 상태 갱신 (매 프레임) ---------- */
+  function findIdx(sents, t) {
+    for (let i = 0; i < sents.length; i++) if (t >= sents[i].start && t < sents[i].end) return i;
+    return -1;
+  }
+  // 버튼을 눌렀을 때 대상이 될 문장: 반복 중이면 그 문장, 아니면 지금/방금 나온 문장
+  function focusIdx() {
+    const r = state.active; if (!r) return 0;
+    if (state.loop) return state.loopIdx;
+    const s = r.lesson.sentences, t = r.video.currentTime;
+    const i = findIdx(s, t); if (i >= 0) return i;
+    let last = 0; s.forEach((x, k) => { if (x.start <= t) last = k; });
+    return last;
+  }
+
+  function tick() {
+    const r = state.active;
+    if (r) {
+      const v = r.video, t = v.currentTime, sents = r.lesson.sentences;
+      if (state.mode === "listen") {
+        const s = sents[state.loopIdx];
+        if (t >= s.end || v.ended) { v.pause(); const f = state.listenDone; state.listenDone = null; f && f(); }
+      } else if (state.loop && state.mode === "watch" && !v.paused) {
+        const s = sents[state.loopIdx];
+        if (t >= s.end || t < s.start - 0.3) v.currentTime = s.start;
+      }
+      const idx = state.loop || state.mode !== "watch" ? state.loopIdx : findIdx(sents, t);
+      if (idx !== r.shownIdx) showCaption(r, idx);
+      r.segs.forEach((el, k) => {
+        if (k !== idx) { el.classList.remove("cur"); return; }
+        const s = sents[k];
+        el.classList.add("cur");
+        el.style.setProperty("--p", `${Math.max(0, Math.min(1, (t - s.start) / (s.end - s.start))) * 100}%`);
+      });
     }
+    requestAnimationFrame(tick);
   }
 
-  function showHome() {
-    stopEverything();
-    els.practice.hidden = true; els.home.hidden = false; els.backBtn.hidden = true;
-    renderHome();
+  function showCaption(r, idx) {
+    r.shownIdx = idx;
+    if (idx < 0) { r.caption.classList.add("empty"); return; }
+    const s = r.lesson.sentences[idx];
+    r.caption.classList.remove("empty");
+    r.ko.textContent = s.ko; r.en.textContent = s.en; r.note.textContent = s.note || "";
+    r.loopN.textContent = `${idx + 1} / ${r.lesson.sentences.length}`;
   }
 
-  /* ---------- 레슨 ---------- */
-  function openLesson(lesson) {
-    state.lesson = lesson; state.idx = 0;
-    els.home.hidden = true; els.practice.hidden = false; els.backBtn.hidden = false;
-    els.video.src = lesson.video; els.video.poster = lesson.poster;
-    els.video.playbackRate = SPEEDS[state.speedIdx];
-    els.progress.innerHTML = lesson.sentences.map(() => "<span></span>").join("");
-    renderList();
-    select(0, false);
-    window.scrollTo(0, 0);
-    loadNativeAudio(lesson); // 백그라운드로 원어민 음성 디코딩
+  function paintDone() {
+    const r = state.active; if (!r) return;
+    const done = doneSet(r.lesson.id);
+    r.segs.forEach((el, k) => el.classList.toggle("done", done.has(k)));
   }
 
-  function renderList() {
-    const done = new Set(store.get(doneKey(state.lesson.id), []));
+  function syncRail() {
+    const r = state.active; if (!r) return;
+    r.btn.loop.classList.toggle("on", state.loop);
+    r.btn.speed.classList.toggle("on", state.speedIdx > 0);
+    r.btn.speed.querySelector(".txt-ic").textContent = `${SPEEDS[state.speedIdx]}×`;
+    r.btn.en.classList.toggle("on", state.showEn);
+    r.el.classList.toggle("looping", state.loop);
+    document.body.classList.toggle("show-en", state.showEn);
+  }
+
+  /* ---------- 조작 ---------- */
+  function togglePlay() {
+    const r = state.active; if (!r || state.mode !== "watch") return;
+    if (r.video.paused) { r.video.play().catch(() => {}); r.el.classList.remove("paused"); }
+    else { r.video.pause(); r.el.classList.add("paused"); }
+  }
+  function play() {
+    const r = state.active; if (!r) return;
+    r.video.play().then(() => r.el.classList.remove("paused")).catch(() => r.el.classList.add("paused"));
+  }
+
+  function setLoop(on, idx = focusIdx()) {
+    const r = state.active; if (!r) return;
+    state.loop = on; state.loopIdx = idx;
+    if (on) r.video.currentTime = r.lesson.sentences[idx].start;
+    r.shownIdx = -2; syncRail();
+  }
+  function stepSentence(d) {
+    const r = state.active; if (!r) return;
+    const n = r.lesson.sentences.length;
+    setLoop(true, Math.max(0, Math.min(n - 1, state.loopIdx + d)));
+    play();
+  }
+
+  function onRail(act) {
+    const r = state.active; if (!r || state.mode !== "watch") return;
+    if (act === "shadow") startShadow(focusIdx());
+    if (act === "loop") { setLoop(!state.loop); play(); toast(state.loop ? "이 문장만 반복해요" : "영상 전체를 재생해요", 1400); }
+    if (act === "speed") {
+      state.speedIdx = (state.speedIdx + 1) % SPEEDS.length;
+      r.video.playbackRate = SPEEDS[state.speedIdx]; syncRail();
+    }
+    if (act === "en") { state.showEn = !state.showEn; syncRail(); }
+    if (act === "list") openList();
+  }
+
+  /* ---------- 바텀시트 ---------- */
+  function openSheet(sheet) {
+    closeSheets(true);
+    sheet.hidden = false; els.scrim.hidden = false;
+  }
+  function closeSheets(silent) {
+    const wasResult = !els.resultSheet.hidden;
+    els.listSheet.hidden = true; els.resultSheet.hidden = true; els.scrim.hidden = true;
+    stopAudio();
+    if (wasResult && state.mode === "result") state.mode = "watch";
+    if (!silent && state.mode === "watch") play();
+  }
+  els.scrim.onclick = () => closeSheets();
+  document.querySelectorAll("[data-close]").forEach((b) => (b.onclick = () => closeSheets()));
+
+  function openList() {
+    const r = state.active;
+    const done = doneSet(r.lesson.id), cur = focusIdx();
     els.sentenceList.innerHTML = "";
-    state.lesson.sentences.forEach((s, i) => {
+    r.lesson.sentences.forEach((s, i) => {
       const li = document.createElement("li");
-      li.innerHTML = `<button class="${i === state.idx ? "cur" : ""}">
-        <span class="t">${fmt(s.start)}</span><span class="s">${s.ko}</span>
-        ${done.has(i) ? '<span class="badge">✓</span>' : ""}</button>`;
-      li.querySelector("button").onclick = () => { select(i, true); els.card.scrollIntoView?.({ behavior: "smooth" }); };
+      li.innerHTML = `<button class="${i === cur ? "cur" : ""}"><span class="t">${fmt(s.start)}</span>
+        <span class="s">${s.ko}</span>${done.has(i) ? '<span class="badge">✓</span>' : ""}</button>`;
+      li.querySelector("button").onclick = () => { setLoop(true, i); closeSheets(); };
       els.sentenceList.appendChild(li);
     });
-    [...els.progress.children].forEach((el, i) => {
-      el.className = i === state.idx ? "cur" : done.has(i) ? "done" : "";
-    });
-  }
-  els.card = $("card");
-
-  function select(i, autoplay) {
-    const n = state.lesson.sentences.length;
-    state.idx = Math.max(0, Math.min(n - 1, i));
-    const s = cur();
-    els.counter.textContent = `${state.idx + 1} / ${n}`;
-    els.ko.textContent = s.ko;
-    els.en.textContent = s.en;
-    els.en.classList.toggle("hidden", !state.showEn);
-    els.note.textContent = s.note || "";
-    els.result.hidden = true;
-    stopEverything();
-    renderList();
-    els.video.currentTime = s.start;
-    if (autoplay) playSegment({ loop: state.loop });
-  }
-
-  /* ---------- 구간 재생 ---------- */
-  // 문장 하나를 재생. loop=false면 한 번 재생 후 멈추고 Promise가 끝남.
-  function playSegment({ loop = false } = {}) {
-    const s = cur();
-    const token = ++state.segToken;
-    const v = els.video;
-    v.playbackRate = SPEEDS[state.speedIdx];
-    v.currentTime = s.start;
-    state.playing = true; els.playBtn.textContent = "❚❚";
-    return new Promise((resolve) => {
-      const tick = () => {
-        if (token !== state.segToken) return resolve(false);
-        if (v.currentTime >= s.end || v.ended) {
-          if (loop) { v.currentTime = s.start; v.play().catch(() => {}); }
-          else { v.pause(); markStopped(); return resolve(true); }
-        }
-        requestAnimationFrame(tick);
-      };
-      v.play().then(() => requestAnimationFrame(tick)).catch((e) => {
-        markStopped(); toast("재생을 시작하지 못했어요: " + e.message); resolve(false);
-      });
-    });
-  }
-  function markStopped() { state.playing = false; els.playBtn.textContent = "▶"; }
-  function stopPlayback() { state.segToken++; els.video.pause(); markStopped(); }
-  function stopEverything() {
-    stopPlayback();
-    if (state.recState !== "idle") cancelRecording();
-    stopAudio();
+    openSheet(els.listSheet);
+    els.sentenceList.querySelector(".cur")?.scrollIntoView({ block: "center" });
   }
 
   /* ---------- 원어민 오디오 (Web Audio) ---------- */
   let audioCtx;
   const ctx = () => (audioCtx ||= new (window.AudioContext || window.webkitAudioContext)());
-
-  async function loadNativeAudio(lesson) {
-    if (state.nativeBufferFor === lesson.id) return;
-    state.nativeBuffer = null; state.nativeBufferFor = lesson.id;
+  // 영상 파일을 통째로 받아서 (1) blob URL로 재생하고 (2) 소리를 디코딩해 둠.
+  // blob URL은 어떤 서버에서든 원하는 시점으로 이동(seek)이 되고,
+  // 원어민 억양 분석에도 같은 파일을 재사용해요.
+  async function prepareMedia(r) {
+    const lesson = r.lesson;
     try {
-      const buf = await (await fetch(lesson.video)).arrayBuffer();
-      const decoded = await ctx().decodeAudioData(buf);
-      if (state.nativeBufferFor === lesson.id) state.nativeBuffer = decoded;
+      const res = await fetch(lesson.video);
+      if (!res.ok) throw new Error(res.status);
+      const buf = await res.arrayBuffer();
+      r.video.src = URL.createObjectURL(new Blob([buf], { type: "video/mp4" }));
+      ctx().decodeAudioData(buf.slice(0))
+        .then((ab) => state.native.set(lesson.id, ab))
+        .catch((e) => console.warn("원어민 오디오 디코딩 실패", e));
     } catch (e) {
-      console.warn("원어민 오디오 디코딩 실패 (file://로 열면 실패할 수 있어요)", e);
+      console.warn("영상 미리 받기 실패, 직접 재생으로 전환 (file://로 열었을 수 있어요)", e);
+      r.video.src = lesson.video;
     }
   }
   function sliceMono(buffer, start, end) {
     const sr = buffer.sampleRate;
     const a = Math.max(0, Math.floor(start * sr)), b = Math.min(buffer.length, Math.floor(end * sr));
-    const out = new Float32Array(b - a);
+    const out = new Float32Array(Math.max(0, b - a));
     for (let c = 0; c < buffer.numberOfChannels; c++) {
       const ch = buffer.getChannelData(c);
       for (let i = a; i < b; i++) out[i - a] += ch[i] / buffer.numberOfChannels;
@@ -177,65 +319,75 @@
     return out;
   }
 
-  /* ---------- 녹음 + 음성 인식 ---------- */
+  /* ---------- 따라 말하기: 듣기 → 녹음 → 결과 ---------- */
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 
   async function getStream() {
     if (state.stream && state.stream.active) return state.stream;
-    state.stream = await navigator.mediaDevices.getUserMedia({
-      audio: { echoCancellation: true, noiseSuppression: true },
-    });
+    state.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
     return state.stream;
   }
 
-  function setRecUI(mode) {
-    state.recState = mode;
-    els.recBtn.classList.toggle("listening", mode === "listening");
-    els.recBtn.classList.toggle("recording", mode === "recording");
-    els.recLabel.textContent =
-      mode === "listening" ? "먼저 들어보세요…" : mode === "recording" ? "말하는 중 · 탭해서 끝내기" : "따라 말하기";
+  function playOnce(idx) {
+    const r = state.active, s = r.lesson.sentences[idx];
+    state.loopIdx = idx;
+    r.video.currentTime = s.start;
+    r.video.playbackRate = SPEEDS[state.speedIdx];
+    return new Promise((resolve) => {
+      state.listenDone = () => resolve(true);
+      r.video.play().then(() => r.el.classList.remove("paused")).catch(() => { state.listenDone = null; resolve(false); });
+    });
   }
 
-  async function startShadowing() {
+  async function startShadow(idx) {
+    const r = state.active; if (!r) return;
     if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) {
       return toast("이 브라우저에서는 녹음을 쓸 수 없어요. Chrome이나 Safari 최신 버전으로 열어 주세요.");
     }
+    const s = r.lesson.sentences[idx];
+    r.video.pause();
     let stream;
     try { stream = await getStream(); }
-    catch (e) { return toast("마이크 권한이 필요해요. 주소창 옆 권한 설정을 확인해 주세요."); }
+    catch { return toast("마이크 권한이 필요해요. 주소창 옆 권한 설정을 확인해 주세요."); }
     ctx().resume?.();
 
-    // 1) 원어민 문장 한 번 듣기
-    setRecUI("listening");
-    const ok = await playSegment({ loop: false });
-    if (!ok || state.recState !== "listening") return;
+    // 이 문장을 반복 대상으로 고정
+    state.loop = true; state.loopIdx = idx; r.shownIdx = -2; syncRail();
 
-    // 2) 녹음 + 인식 시작
-    setRecUI("recording");
-    const s = cur();
+    // 1) 원어민 문장 한 번 듣기
+    state.mode = "listen";
+    els.recSentence.textContent = s.ko;
+    els.recStage.textContent = "먼저 들어보세요 👂";
+    els.recOverlay.classList.remove("recording");
+    els.recOverlay.hidden = false;
+    const ok = await playOnce(idx);
+    if (!ok || state.mode !== "listen") return;
+
+    // 2) 녹음 + 음성 인식
+    state.mode = "record";
+    els.recStage.textContent = "이제 따라 말해 보세요 🎙";
+    els.recOverlay.classList.add("recording");
+
     const chunks = [];
     const mime = ["audio/webm;codecs=opus", "audio/mp4", "audio/webm"].find((m) => MediaRecorder.isTypeSupported?.(m)) || "";
     const rec = new MediaRecorder(stream, mime ? { mimeType: mime } : undefined);
-    const session = { rec, heard: "", recogDone: !SR, recog: null, cancelled: false };
-    state.rec = session;
+    const sess = { rec, heard: "", recogDone: !SR, recog: null, cancelled: false, idx };
+    state.rec = sess;
     rec.ondataavailable = (e) => e.data.size && chunks.push(e.data);
-    rec.onstop = () => finishRecording(session, new Blob(chunks, { type: rec.mimeType || "audio/webm" }));
+    rec.onstop = () => finishRecording(sess, new Blob(chunks, { type: rec.mimeType || "audio/webm" }));
     rec.start();
 
     if (SR) {
-      const r = new SR();
-      r.lang = "ko-KR"; r.interimResults = false; r.continuous = true; r.maxAlternatives = 1;
-      r.onresult = (e) => {
-        session.heard = [...e.results].map((x) => x[0].transcript).join(" ").trim();
-      };
-      r.onerror = (e) => { if (e.error !== "no-speech" && e.error !== "aborted") console.warn("recognition", e.error); };
-      r.onend = () => { session.recogDone = true; };
-      try { r.start(); session.recog = r; } catch { session.recogDone = true; }
+      const rg = new SR();
+      rg.lang = "ko-KR"; rg.interimResults = false; rg.continuous = true; rg.maxAlternatives = 1;
+      rg.onresult = (e) => { sess.heard = [...e.results].map((x) => x[0].transcript).join(" ").trim(); };
+      rg.onerror = (e) => { if (e.error !== "no-speech" && e.error !== "aborted") console.warn("recognition", e.error); };
+      rg.onend = () => { sess.recogDone = true; };
+      try { rg.start(); sess.recog = rg; } catch { sess.recogDone = true; }
     }
-
     // 문장 길이에 맞춰 자동 종료 (원어민 길이 × 1.8 + 1.5초)
     const limit = ((s.end - s.start) / SPEEDS[state.speedIdx]) * 1.8 + 1.5;
-    session.timer = setTimeout(() => stopRecording(), limit * 1000);
+    sess.timer = setTimeout(stopRecording, limit * 1000);
   }
 
   function stopRecording() {
@@ -244,35 +396,41 @@
     clearTimeout(sess.timer);
     try { sess.recog?.stop(); } catch {}
     sess.rec.stop();
-    setRecUI("idle");
+    els.recStage.textContent = "분석 중…";
+    els.recOverlay.classList.remove("recording");
   }
-  function cancelRecording() {
+
+  function cancelShadow() {
     const sess = state.rec;
     if (sess) {
       sess.cancelled = true; clearTimeout(sess.timer);
       try { sess.recog?.abort(); } catch {}
       if (sess.rec.state !== "inactive") sess.rec.stop();
+      state.rec = null;
     }
-    state.rec = null;
-    setRecUI("idle");
+    if (state.mode === "listen" && state.listenDone) { const f = state.listenDone; state.listenDone = null; state.mode = "watch"; f(); }
+    if (state.mode === "listen" || state.mode === "record") state.mode = "watch";
+    els.recOverlay.hidden = true;
+    els.recOverlay.classList.remove("recording");
   }
 
   async function finishRecording(sess, blob) {
     if (sess.cancelled) return;
-    // 음성 인식 결과가 늦게 오는 경우를 조금 기다림
     for (let i = 0; i < 25 && !sess.recogDone; i++) await new Promise((r) => setTimeout(r, 100));
+    if (sess.cancelled) return;
     if (state.myBlobUrl) URL.revokeObjectURL(state.myBlobUrl);
     state.myBlobUrl = URL.createObjectURL(blob);
     state.myBuffer = null;
     try { state.myBuffer = await ctx().decodeAudioData(await blob.arrayBuffer()); } catch (e) { console.warn(e); }
-    showResult(sess.heard);
+    state.rec = null;
+    els.recOverlay.hidden = true;
+    state.mode = "result";
+    showResult(sess.idx, sess.heard);
   }
 
-  /* ---------- 결과: 문장 비교 ---------- */
+  /* ---------- 결과: 문장 비교 (LCS) ---------- */
   const norm = (t) => (t || "").replace(/[^0-9a-zA-Z가-힣]/g, "");
-
   function lcsMarks(a, b) {
-    // a(정답)의 각 글자가 b(인식)와 LCS로 맞았는지
     const n = a.length, m = b.length;
     const dp = Array.from({ length: n + 1 }, () => new Uint16Array(m + 1));
     for (let i = n - 1; i >= 0; i--)
@@ -287,19 +445,18 @@
     }
     return { hit, len: dp[0][0] };
   }
-
+  const esc = (t) => t.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
   function renderDiff(target, heard) {
     const a = norm(target), b = norm(heard);
     if (!SR) { els.diff.innerHTML = `<span class="muted">이 브라우저는 음성 인식을 지원하지 않아요 (Chrome 권장)</span>`; return null; }
     if (!b) { els.diff.innerHTML = `<span class="muted">잘 안 들렸어요. 조금 더 크게 다시 해볼까요?</span>`; return 0; }
     const { hit, len } = lcsMarks(a, b);
-    // 원문(띄어쓰기·문장부호 포함)을 그대로 보여주면서 글자마다 맞음/틀림 표시
     let k = 0, html = "";
     for (const ch of target) {
-      if (norm(ch)) { html += `<span class="${hit[k] ? "ok" : "miss"}">${ch}</span>`; k++; }
-      else html += ch;
+      if (norm(ch)) { html += `<span class="${hit[k] ? "ok" : "miss"}">${esc(ch)}</span>`; k++; }
+      else html += esc(ch);
     }
-    html += `<br><small class="muted heard">들린 문장: “${heard}”</small>`;
+    html += `<small class="heard">들린 문장: “${esc(heard)}”</small>`;
     els.diff.innerHTML = html;
     return Math.round((2 * len / (a.length + b.length)) * 100);
   }
@@ -359,7 +516,6 @@
     const med = voiced[voiced.length >> 1];
     // 옥타브 오검출(±9반음 이상 튀는 값)은 버림
     const st = vals.map((v) => { if (!v) return null; const x = 12 * Math.log2(v / med); return Math.abs(x) > 9 ? null : x; });
-    // 빈칸은 선형 보간
     let last = null;
     for (let i = 0; i < st.length; i++) {
       if (st[i] != null) {
@@ -377,14 +533,13 @@
     let num = 0, da = 0, db = 0;
     for (let i = 0; i < n; i++) { num += (a[i] - ma) * (b[i] - mb); da += (a[i] - ma) ** 2; db += (b[i] - mb) ** 2; }
     const r = da && db ? num / Math.sqrt(da * db) : 0;
-    // 상관계수(-1~1)를 0~100으로. 대략적인 지표예요.
-    return Math.round(Math.max(0, r) * 100);
+    return Math.round(Math.max(0, r) * 100); // 상관계수 → 0~100, 대략적인 지표
   }
   function drawPitch(native, mine) {
     const c = els.pitch, g = c.getContext("2d");
     const W = c.width, H = c.height, pad = 14;
     g.clearRect(0, 0, W, H);
-    g.strokeStyle = "#e6ddd0"; g.lineWidth = 1;
+    g.strokeStyle = "#33333a"; g.lineWidth = 1;
     g.beginPath(); g.moveTo(pad, H / 2); g.lineTo(W - pad, H / 2); g.stroke();
     const all = [...(native || []), ...(mine || [])];
     const lim = Math.max(4, ...all.map(Math.abs));
@@ -399,30 +554,31 @@
       });
       g.stroke();
     };
-    line(native, "#2f6f6a"); line(mine, "#e2483d");
-    g.fillStyle = "#7a7166"; g.font = "20px sans-serif";
-    if (!native) g.fillText("원어민 억양을 아직 불러오는 중이에요", pad, 28);
-    else if (!mine) g.fillText("내 녹음에서 목소리를 찾지 못했어요", pad, 28);
+    line(native, "#3ec7b6"); line(mine, "#ff3b5c");
+    g.fillStyle = "#a3a3ad"; g.font = "20px sans-serif";
+    if (!native) g.fillText("이 문장은 원어민 억양을 뽑지 못했어요 (배경음 등)", pad, 30);
+    else if (!mine) g.fillText("내 녹음에서 목소리를 찾지 못했어요", pad, 30);
   }
 
-  function showResult(heard) {
-    const s = cur();
-    els.result.hidden = false;
+  function showResult(idx, heard) {
+    const r = state.active; if (!r) return;
+    const s = r.lesson.sentences[idx];
+    els.resultTarget.textContent = s.ko;
     const textScore = renderDiff(s.ko, heard);
     els.scoreText.textContent = textScore == null ? "–" : `${textScore}%`;
 
-    let nativeC = null, myC = null;
-    if (state.nativeBuffer) nativeC = contour(pitchTrack(sliceMono(state.nativeBuffer, s.start, s.end), state.nativeBuffer.sampleRate));
-    if (state.myBuffer) myC = contour(pitchTrack(sliceMono(state.myBuffer, 0, state.myBuffer.duration), state.myBuffer.sampleRate));
+    const nb = state.native.get(r.lesson.id);
+    const nativeC = nb ? contour(pitchTrack(sliceMono(nb, s.start, s.end), nb.sampleRate)) : null;
+    const myC = state.myBuffer ? contour(pitchTrack(sliceMono(state.myBuffer, 0, state.myBuffer.duration), state.myBuffer.sampleRate)) : null;
     els.scorePitch.textContent = nativeC && myC ? `${similarity(nativeC, myC)}%` : "–";
     drawPitch(nativeC, myC);
 
     if (textScore != null && textScore >= 80) {
-      const done = new Set(store.get(doneKey(state.lesson.id), []));
-      done.add(state.idx); store.set(doneKey(state.lesson.id), [...done]);
-      renderList();
+      const done = doneSet(r.lesson.id); done.add(idx);
+      store.set(doneKey(r.lesson.id), [...done]); paintDone();
     }
-    els.result.scrollIntoView?.({ behavior: "smooth", block: "nearest" });
+    els.nextSentBtn.hidden = idx >= r.lesson.sentences.length - 1;
+    openSheet(els.resultSheet);
   }
 
   /* ---------- 들어보기 ---------- */
@@ -437,58 +593,47 @@
       myAudio.play().catch(() => resolve());
     });
   }
-
-  /* ---------- 이벤트 ---------- */
-  els.backBtn.onclick = showHome;
-  els.prevBtn.onclick = () => select(state.idx - 1, true);
-  els.nextBtn.onclick = () => select(state.idx + 1, true);
-  els.playBtn.onclick = () => {
-    if (state.recState !== "idle") return;
-    state.playing ? stopPlayback() : playSegment({ loop: state.loop });
-  };
-  els.loopBtn.onclick = () => {
-    state.loop = !state.loop; els.loopBtn.classList.toggle("on", state.loop);
-    if (state.playing) playSegment({ loop: state.loop });
-  };
-  els.speedBtn.onclick = () => {
-    state.speedIdx = (state.speedIdx + 1) % SPEEDS.length;
-    els.speedBtn.textContent = `${SPEEDS[state.speedIdx].toFixed(2).replace(/0$/, "")}×`;
-    els.speedBtn.classList.toggle("on", state.speedIdx > 0);
-    els.video.playbackRate = SPEEDS[state.speedIdx];
-  };
-  els.toggleEn.onclick = () => {
-    state.showEn = !state.showEn;
-    els.toggleEn.classList.toggle("on", state.showEn);
-    els.en.classList.toggle("hidden", !state.showEn);
-  };
-  els.en.onclick = () => els.toggleEn.click();
-  els.recBtn.onclick = () => {
-    if (state.recState === "recording") stopRecording();
-    else if (state.recState === "listening") cancelRecording(), stopPlayback();
-    else { stopAudio(); startShadowing(); }
-  };
-  els.playNative.onclick = () => { stopAudio(); playSegment({ loop: false }); };
-  els.playMine.onclick = () => { stopPlayback(); playMine(); };
+  // 결과 화면에서 원어민 문장 한 번 재생
+  function playNativeOnce() {
+    const r = state.active; if (!r) return Promise.resolve();
+    const prev = state.mode; state.mode = "listen";
+    return playOnce(state.loopIdx).then(() => { if (state.mode === "listen") state.mode = prev; });
+  }
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  els.playNative.onclick = () => { stopAudio(); playNativeOnce(); };
+  els.playMine.onclick = () => { state.active?.video.pause(); playMine(); };
   els.playBoth.onclick = async () => {
     stopAudio();
-    for (let k = 0; k < 2; k++) {
-      if (!(await playSegment({ loop: false }))) return;
-      await new Promise((r) => setTimeout(r, 300));
-      await playMine();
-      await new Promise((r) => setTimeout(r, 300));
-    }
+    for (let k = 0; k < 2; k++) { await playNativeOnce(); await wait(300); await playMine(); await wait(300); }
   };
+  els.retryBtn.onclick = () => { const i = state.loopIdx; closeSheets(true); state.mode = "watch"; startShadow(i); };
+  els.nextSentBtn.onclick = () => { closeSheets(true); state.mode = "watch"; stepSentence(1); };
+
+  els.recStop.onclick = () => { if (state.mode === "record") stopRecording(); };
+  els.recCancel.onclick = () => { cancelShadow(); play(); };
+
+  /* ---------- 시작 ---------- */
+  els.startBtn.onclick = () => {
+    state.started = true;
+    els.splash.hidden = true;
+    ctx().resume?.();
+    if (state.active) play();
+  };
+
   document.addEventListener("keydown", (e) => {
-    if (els.practice.hidden) return;
-    if (e.code === "Space") { e.preventDefault(); els.playBtn.click(); }
-    if (e.code === "ArrowRight") els.nextBtn.click();
-    if (e.code === "ArrowLeft") els.prevBtn.click();
-    if (e.key === "r") els.recBtn.click();
+    if (!state.started) return;
+    const h = els.feed.clientHeight;
+    if (e.code === "ArrowDown") { e.preventDefault(); els.feed.scrollBy({ top: h, behavior: "smooth" }); }
+    if (e.code === "ArrowUp") { e.preventDefault(); els.feed.scrollBy({ top: -h, behavior: "smooth" }); }
+    if (e.code === "Space") { e.preventDefault(); togglePlay(); }
+    if (e.key === "r") onRail("shadow");
+    if (e.key === "l") onRail("loop");
+    if (e.key === "Escape") { if (state.mode === "listen" || state.mode === "record") { cancelShadow(); play(); } else closeSheets(); }
   });
 
   // 디버그·테스트용
-  window.__shadow = { pitchTrack, contour, similarity, sliceMono, state };
+  window.__shadow = { pitchTrack, contour, similarity, sliceMono, state, reels };
 
-  if (!SR) els.recHint.textContent += " (이 브라우저는 음성 인식이 안 돼서 녹음·억양 비교만 돼요. Chrome 권장)";
-  renderHome();
+  buildFeed();
+  requestAnimationFrame(tick);
 })();
