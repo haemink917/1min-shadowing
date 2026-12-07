@@ -75,16 +75,16 @@
           <p class="cap-ko"></p>
           <p class="cap-en"></p>
           <p class="cap-note"></p>
-          <div class="cap-nav"><button data-nav="-1">‹ 이전 문장</button><button data-nav="1">다음 문장 ›</button></div>
+          <div class="cap-nav"><button data-nav="-1">‹ Prev</button><button data-nav="1">Next ›</button></div>
         </div>
         <aside class="rail">
-          <button class="shadow" data-act="shadow"><span class="ic">${ICON.mic}</span><span class="lbl">따라하기</span></button>
-          <button data-act="loop"><span class="ic">${ICON.loop}</span><span class="lbl">반복</span></button>
-          <button data-act="speed"><span class="ic"><span class="txt-ic">1×</span></span><span class="lbl">속도</span></button>
-          <button data-act="en"><span class="ic"><span class="txt-ic">EN</span></span><span class="lbl">번역</span></button>
-          <button data-act="list"><span class="ic">${ICON.list}</span><span class="lbl">문장</span></button>
+          <button class="shadow" data-act="shadow"><span class="ic">${ICON.mic}</span><span class="lbl">Shadow</span></button>
+          <button data-act="loop"><span class="ic">${ICON.loop}</span><span class="lbl">Loop</span></button>
+          <button data-act="speed"><span class="ic"><span class="txt-ic">1×</span></span><span class="lbl">Speed</span></button>
+          <button data-act="en"><span class="ic"><span class="txt-ic">EN</span></span><span class="lbl">English</span></button>
+          <button data-act="list"><span class="ic">${ICON.list}</span><span class="lbl">Lines</span></button>
         </aside>
-        <div class="info"><h2>${lesson.title}</h2><p>${lesson.subtitle} · ${lesson.level}</p>${lesson.source ? `<p class="src">출처 ${lesson.source}</p>` : ""}</div>
+        <div class="info"><h2>${lesson.title}</h2><p>${lesson.subtitle} · ${lesson.level}</p>${lesson.source ? `<p class="src">Source: ${lesson.source}</p>` : ""}</div>
         <div class="segbar">${lesson.sentences.map(() => "<span></span>").join("")}</div>`;
       const r = {
         i, lesson, el,
@@ -112,9 +112,9 @@
     end.className = "reel end";
     end.innerHTML = `<div class="end-inner">
         <span class="logo big"><b>1분</b> 한국어</span>
-        <h2>오늘의 숏폼은 여기까지!</h2>
-        <p>새 영상이 곧 추가될 예정이에요.<br>위로 올려서 다시 연습해 보세요.</p>
-        <button class="primary-btn" id="backTop">처음 영상으로</button></div>`;
+        <h2>That's all for today!</h2>
+        <p>New clips are coming soon.<br>Scroll back up to keep practicing.</p>
+        <button class="primary-btn" id="backTop">Back to the first clip</button></div>`;
     els.feed.appendChild(end);
     end.querySelector("#backTop").onclick = () => els.feed.scrollTo({ top: 0, behavior: "smooth" });
 
@@ -250,7 +250,7 @@
   function onRail(act) {
     const r = state.active; if (!r || state.mode !== "watch") return;
     if (act === "shadow") startShadow(focusIdx());
-    if (act === "loop") { setLoop(!state.loop); play(); toast(state.loop ? "이 문장만 반복해요" : "영상 전체를 재생해요", 1400); }
+    if (act === "loop") { setLoop(!state.loop); play(); toast(state.loop ? "Looping this sentence" : "Playing the whole clip", 1400); }
     if (act === "speed") {
       state.speedIdx = (state.speedIdx + 1) % SPEEDS.length;
       r.video.playbackRate = SPEEDS[state.speedIdx]; syncRail();
@@ -345,13 +345,13 @@
   async function startShadow(idx) {
     const r = state.active; if (!r) return;
     if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) {
-      return toast("이 브라우저에서는 녹음을 쓸 수 없어요. Chrome이나 Safari 최신 버전으로 열어 주세요.");
+      return toast("Recording isn't supported in this browser. Please use the latest Chrome or Safari.");
     }
     const s = r.lesson.sentences[idx];
     r.video.pause();
     let stream;
     try { stream = await getStream(); }
-    catch { return toast("마이크 권한이 필요해요. 주소창 옆 권한 설정을 확인해 주세요."); }
+    catch { return toast("Microphone access is needed. Check the site permissions next to the address bar."); }
     ctx().resume?.();
 
     // 이 문장을 반복 대상으로 고정
@@ -360,7 +360,7 @@
     // 1) 원어민 문장 한 번 듣기
     state.mode = "listen";
     els.recSentence.textContent = s.ko;
-    els.recStage.textContent = "먼저 들어보세요 👂";
+    els.recStage.textContent = "Listen first 👂";
     els.recOverlay.classList.remove("recording");
     els.recOverlay.hidden = false;
     const ok = await playOnce(idx);
@@ -368,7 +368,7 @@
 
     // 2) 녹음 + 음성 인식
     state.mode = "record";
-    els.recStage.textContent = "이제 따라 말해 보세요 🎙";
+    els.recStage.textContent = "Your turn — say it 🎙";
     els.recOverlay.classList.add("recording");
 
     const chunks = [];
@@ -399,7 +399,7 @@
     clearTimeout(sess.timer);
     try { sess.recog?.stop(); } catch {}
     sess.rec.stop();
-    els.recStage.textContent = "분석 중…";
+    els.recStage.textContent = "Checking…";
     els.recOverlay.classList.remove("recording");
   }
 
@@ -451,15 +451,15 @@
   const esc = (t) => t.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
   function renderDiff(target, heard) {
     const a = norm(target), b = norm(heard);
-    if (!SR) { els.diff.innerHTML = `<span class="muted">이 브라우저는 음성 인식을 지원하지 않아요 (Chrome 권장)</span>`; return null; }
-    if (!b) { els.diff.innerHTML = `<span class="muted">잘 안 들렸어요. 조금 더 크게 다시 해볼까요?</span>`; return 0; }
+    if (!SR) { els.diff.innerHTML = `<span class="muted">Speech recognition isn't available in this browser (try Chrome).</span>`; return null; }
+    if (!b) { els.diff.innerHTML = `<span class="muted">We couldn't quite hear you. Try again a little louder?</span>`; return 0; }
     const { hit, len } = lcsMarks(a, b);
     let k = 0, html = "";
     for (const ch of target) {
       if (norm(ch)) { html += `<span class="${hit[k] ? "ok" : "miss"}">${esc(ch)}</span>`; k++; }
       else html += esc(ch);
     }
-    html += `<small class="heard">들린 문장: “${esc(heard)}”</small>`;
+    html += `<small class="heard">We heard: “${esc(heard)}”</small>`;
     els.diff.innerHTML = html;
     return Math.round((2 * len / (a.length + b.length)) * 100);
   }
@@ -559,8 +559,8 @@
     };
     line(native, "#3ec7b6"); line(mine, "#ff3b5c");
     g.fillStyle = "#a3a3ad"; g.font = "20px sans-serif";
-    if (!native) g.fillText("이 문장은 원어민 억양을 뽑지 못했어요 (배경음 등)", pad, 30);
-    else if (!mine) g.fillText("내 녹음에서 목소리를 찾지 못했어요", pad, 30);
+    if (!native) g.fillText("Couldn't read the native pitch here (background noise)", pad, 30);
+    else if (!mine) g.fillText("Couldn't find your voice in the recording", pad, 30);
   }
 
   function showResult(idx, heard) {
