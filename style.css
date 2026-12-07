@@ -72,7 +72,7 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; background: 
 .cap-en { margin: 6px 0 0; font-size: 13.5px; color: rgba(255,255,255,.82); text-shadow: 0 1px 6px rgba(0,0,0,.6); display: none; }
 .show-en .cap-en { display: block; }
 .cap-note { margin: 6px 0 0; font-size: 12px; color: var(--teal); display: none; }
-.reel.looping .cap-note { display: block; }
+.show-notes .cap-note:not([hidden]) { display: block; }
 .cap-nav { display: none; gap: 8px; margin-top: 10px; }
 .reel.looping .cap-nav { display: flex; }
 .cap-nav button {
@@ -97,7 +97,7 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; background: 
 /* 오른쪽 버튼 레일 */
 .rail {
   position: absolute; z-index: 4; right: 8px; bottom: calc(env(safe-area-inset-bottom) + 92px);
-  display: flex; flex-direction: column; align-items: center; gap: 16px;
+  display: flex; flex-direction: column; align-items: center; gap: 12px;
 }
 .rail button { display: flex; flex-direction: column; align-items: center; gap: 4px; width: 64px; }
 .rail .ic {

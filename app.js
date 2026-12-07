@@ -31,7 +31,8 @@
     started: false,
     active: null,          // 지금 화면에 있는 릴
     loop: false, loopIdx: 0,
-    speedIdx: 0, showEn: false,
+    speedIdx: 0,
+    showEn: false, showNotes: false, // 번역·해설 표시 여부 (브라우저에 기억)
     mode: "watch",         // watch | listen | record | result
     listenDone: null,      // 원어민 한 번 듣기가 끝나면 호출
     native: new Map(),     // lessonId → AudioBuffer
@@ -46,6 +47,10 @@
   };
   const doneKey = (lid) => `1min:done:${lid}`;
   const doneSet = (lid) => new Set(store.get(doneKey(lid), []));
+  // English·Notes 켜짐 상태를 기억해서 다음에 열어도 그대로
+  const prefs = store.get("1min:prefs", {});
+  state.showEn = !!prefs.showEn; state.showNotes = !!prefs.showNotes;
+  const savePrefs = () => store.set("1min:prefs", { showEn: state.showEn, showNotes: state.showNotes });
 
   function toast(msg, ms = 2600) {
     els.toast.textContent = msg; els.toast.hidden = false;
@@ -57,6 +62,7 @@
   const ICON = {
     mic: '<svg viewBox="0 0 24 24"><path d="M12 15a3 3 0 0 0 3-3V6a3 3 0 1 0-6 0v6a3 3 0 0 0 3 3Zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-2.08A7 7 0 0 0 19 12h-2Z"/></svg>',
     loop: '<svg viewBox="0 0 24 24"><path d="M7 7h10v3l4-4-4-4v3H5v6h2V7Zm10 10H7v-3l-4 4 4 4v-3h12v-6h-2v4Z"/></svg>',
+    notes: '<svg viewBox="0 0 24 24"><path d="M9 21h6v-1H9v1Zm3-19a7 7 0 0 0-4 12.74V17a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1v-2.26A7 7 0 0 0 12 2Zm2.85 11.1-.85.6V16h-4v-2.3l-.85-.6A5 5 0 1 1 14.85 13.1Z"/></svg>',
     list: '<svg viewBox="0 0 24 24"><path d="M4 6h2v2H4V6Zm4 0h12v2H8V6Zm-4 5h2v2H4v-2Zm4 0h12v2H8v-2Zm-4 5h2v2H4v-2Zm4 0h12v2H8v-2Z"/></svg>',
   };
 
@@ -82,6 +88,7 @@
           <button data-act="loop"><span class="ic">${ICON.loop}</span><span class="lbl">Loop</span></button>
           <button data-act="speed"><span class="ic"><span class="txt-ic">1×</span></span><span class="lbl">Speed</span></button>
           <button data-act="en"><span class="ic"><span class="txt-ic">EN</span></span><span class="lbl">English</span></button>
+          <button data-act="notes"><span class="ic">${ICON.notes}</span><span class="lbl">Notes</span></button>
           <button data-act="list"><span class="ic">${ICON.list}</span><span class="lbl">Lines</span></button>
         </aside>
         <div class="info"><h2>${lesson.title}</h2><p>${lesson.subtitle} · ${lesson.level}</p>${lesson.source ? `<p class="src">Source: ${lesson.source}</p>` : ""}</div>
@@ -204,6 +211,7 @@
     const s = r.lesson.sentences[idx];
     r.caption.classList.remove("empty");
     r.ko.textContent = s.ko; r.en.textContent = s.en; r.note.textContent = s.note || "";
+    r.note.hidden = !s.note;
     r.loopN.textContent = `${idx + 1} / ${r.lesson.sentences.length}`;
   }
 
@@ -219,8 +227,10 @@
     r.btn.speed.classList.toggle("on", state.speedIdx > 0);
     r.btn.speed.querySelector(".txt-ic").textContent = `${SPEEDS[state.speedIdx]}×`;
     r.btn.en.classList.toggle("on", state.showEn);
+    r.btn.notes.classList.toggle("on", state.showNotes);
     r.el.classList.toggle("looping", state.loop);
     document.body.classList.toggle("show-en", state.showEn);
+    document.body.classList.toggle("show-notes", state.showNotes);
   }
 
   /* ---------- 조작 ---------- */
@@ -255,7 +265,8 @@
       state.speedIdx = (state.speedIdx + 1) % SPEEDS.length;
       r.video.playbackRate = SPEEDS[state.speedIdx]; syncRail();
     }
-    if (act === "en") { state.showEn = !state.showEn; syncRail(); }
+    if (act === "en") { state.showEn = !state.showEn; savePrefs(); syncRail(); }
+    if (act === "notes") { state.showNotes = !state.showNotes; savePrefs(); syncRail(); }
     if (act === "list") openList();
   }
 
@@ -631,6 +642,8 @@
     if (e.code === "Space") { e.preventDefault(); togglePlay(); }
     if (e.key === "r") onRail("shadow");
     if (e.key === "l") onRail("loop");
+    if (e.key === "e") onRail("en");
+    if (e.key === "n") onRail("notes");
     if (e.key === "Escape") { if (state.mode === "listen" || state.mode === "record") { cancelShadow(); play(); } else closeSheets(); }
   });
 
