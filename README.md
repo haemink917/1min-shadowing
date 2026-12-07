@@ -70,6 +70,23 @@ python3 -m http.server 8000
 
 영상은 앱용으로 다시 압축했어요(H.264 CRF 28). 피드에서는 지금 영상과 다음 영상만 미리 받아요.
 
+## 타임스탬프 정밀 정렬 (내 컴퓨터에서)
+
+`data/lessons.js`의 정답 문장을 기준으로, 각 문장이 소리의 어디에 있는지 stable-ts로 다시 맞춰요(강제 정렬).
+
+```bash
+pip install stable-ts json5        # ffmpeg도 필요 (Mac: brew install ffmpeg)
+python tools/align_timestamps.py --dry-run           # 바뀔 내용만 보기
+python tools/align_timestamps.py                     # 반영
+python tools/align_timestamps.py --only salt-farm    # 영상 하나만
+python tools/align_timestamps.py --model medium      # 더 정확, 더 느림
+```
+
+- 문장마다 앞뒤 1초 안에서만 찾아요. 1.5초 넘게 움직이거나 정렬에 실패하면 기존 시간을 그대로 두고 ⚠로 알려줘요.
+- 숫자만 바뀌고 문장·번역·해설은 그대로예요. 끝나면 `git diff data/lessons.js`로 확인하세요.
+
+앱은 반복·따라하기 재생 때 문장 앞 0.15초, 뒤 0.25초를 더 틀어서 말이 잘리지 않게 해요. 이웃 문장과 붙어 있으면 그 문장으로 넘어가기 전에 멈춰요. 값은 `app.js`의 `PAD_START`, `PAD_END`예요.
+
 ## 알려진 한계
 
 - 억양 유사도는 대략적인 지표예요. 배경음악이 큰 구간(예: 풍습 영상 2번 문장)은 원어민 피치를 못 뽑아서 `–`로 나옵니다.

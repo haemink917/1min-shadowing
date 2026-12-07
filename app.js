@@ -168,6 +168,17 @@
   }
 
   /* ---------- 재생 상태 갱신 (매 프레임) ---------- */
+  // 반복·따라하기 재생 구간: 문장 시간에 앞뒤 여유를 줘서 말이 잘리지 않게 함.
+  // 단, 이웃 문장 쪽으로 너무 넘어가지 않도록 제한.
+  const PAD_START = 0.15, PAD_END = 0.25;
+  function clipOf(sents, i) {
+    const s = sents[i], prev = sents[i - 1], next = sents[i + 1];
+    let a = s.start - PAD_START, b = s.end + PAD_END;
+    if (prev) a = Math.max(a, Math.min(s.start, prev.end - 0.05));
+    if (next) b = Math.min(b, Math.max(s.end, next.start + 0.05));
+    return { a: Math.max(0, a), b };
+  }
+
   function findIdx(sents, t) {
     for (let i = 0; i < sents.length; i++) if (t >= sents[i].start && t < sents[i].end) return i;
     return -1;
@@ -187,11 +198,11 @@
     if (r) {
       const v = r.video, t = v.currentTime, sents = r.lesson.sentences;
       if (state.mode === "listen") {
-        const s = sents[state.loopIdx];
-        if (t >= s.end || v.ended) { v.pause(); const f = state.listenDone; state.listenDone = null; f && f(); }
+        const c = clipOf(sents, state.loopIdx);
+        if (t >= c.b || v.ended) { v.pause(); const f = state.listenDone; state.listenDone = null; f && f(); }
       } else if (state.loop && state.mode === "watch" && !v.paused) {
-        const s = sents[state.loopIdx];
-        if (t >= s.end || t < s.start - 0.3) v.currentTime = s.start;
+        const c = clipOf(sents, state.loopIdx);
+        if (t >= c.b || t < c.a - 0.3) v.currentTime = c.a;
       }
       const idx = state.loop || state.mode !== "watch" ? state.loopIdx : findIdx(sents, t);
       if (idx !== r.shownIdx) showCaption(r, idx);
@@ -247,7 +258,7 @@
   function setLoop(on, idx = focusIdx()) {
     const r = state.active; if (!r) return;
     state.loop = on; state.loopIdx = idx;
-    if (on) r.video.currentTime = r.lesson.sentences[idx].start;
+    if (on) r.video.currentTime = clipOf(r.lesson.sentences, idx).a;
     r.shownIdx = -2; syncRail();
   }
   function stepSentence(d) {
@@ -345,7 +356,7 @@
   function playOnce(idx) {
     const r = state.active, s = r.lesson.sentences[idx];
     state.loopIdx = idx;
-    r.video.currentTime = s.start;
+    r.video.currentTime = clipOf(r.lesson.sentences, idx).a;
     r.video.playbackRate = SPEEDS[state.speedIdx];
     return new Promise((resolve) => {
       state.listenDone = () => resolve(true);
