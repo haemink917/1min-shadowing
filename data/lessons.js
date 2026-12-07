@@ -39,7 +39,7 @@ window.LESSONS = [
       { start: 52.8, end: 54.75, ko: "내 퍼스널 컬러가 레드야?", en: "My personal color is red? lol", note: "-야?: casual question ending after a noun" },
       { start: 54.75, end: 56.0, ko: "선화야, 레드가 잘 어울리잖아~", en: "Seonhwa, red looks great on you~", note: "-잖아: 'you know…' (stating something obvious) · Name + 야/아: calling someone close" },
       { start: 56.1, end: 58.05, ko: "선화가 들고 있는 거 한 번만 보고 싶다!", en: "I just want to see you holding them, just once!", note: "-고 있다: '-ing' · -고 싶다: want to" },
-      { start: 58.05, end: 59.3, ko: "이래서 산 거지~", en: "That's why I bought them~", note: "이래서: 'this is why'" },
+      { start: 58.05, end: 59.3, ko: "이래 가지고 산 거지~", en: "That's why I bought them~", note: "-아 가지고: 'so, because of this' (casual)" },
       { start: 59.4, end: 60.5, ko: "어때? 들고 있으니까 잘 어울려?", en: "How is it? Do they suit me?", note: "어때?: 'how is it?' · -(으)니까: 'now that / since'" },
       { start: 60.5, end: 61.5, ko: "너무 잘 어울려!!", en: "They suit you so well!!", note: "너무: in casual speech, 'so, really' (positive)" },
       { start: 61.8, end: 63.5, ko: "너무 찰떡이야.", en: "It's a perfect match. lol", note: "찰떡: slang for 'a perfect fit' (lit. sticky rice cake)" }
@@ -60,12 +60,12 @@ window.LESSONS = [
       { start: 8.9,  end: 10.7, ko: "아니, 몇 살이에요? 딸이 지금", en: "So how old is your daughter now?", note: "Spoken word order: the subject comes after the question" },
       { start: 10.7, end: 11.65, ko: "서른셋이요.", en: "Thirty-three.", note: "-이요: makes a short answer polite" },
       { start: 11.6, end: 14.4, ko: "서른셋! 저랑 거의 이제 비슷하네요~?", en: "Thirty-three! That's almost my age~?", note: "-네요: reacting to something you just learned · 이제: a common filler" },
-      { start: 14.4, end: 17.4, ko: "딸들이 그래요. 톡톡거리고 막 그러잖아요.", en: "Daughters are like that. They snap at you and stuff, you know.", note: "톡톡거리다: to talk back curtly · 막: filler, 'and stuff'" },
+      { start: 14.4, end: 17.4, ko: "딸들이 그래요. 툭툭거리고 막 그러잖아요.", en: "Daughters are like that. They snap at you and stuff, you know.", note: "툭툭거리다: to talk back curtly · 막: filler, 'and stuff'" },
       { start: 18.2, end: 21.5, ko: "근데 사실 엄마밖에 없어. 진짜 그거 표현을 못해서 그래요, 진짜.", en: "But honestly, mom is all they've got. They just can't express it, really.", note: "N밖에 없다: 'nothing but N' (always with a negative) · -아서 그래요: 'it's because…'" },
       { start: 21.45, end: 24.45, ko: "밖에서 이제 힘드니까 처져 가지고 와요.", en: "Things are hard out there, so they come home worn out.", note: "처지다: to feel down, drained · -(으)니까: because" },
       { start: 24.45, end: 26.75, ko: "그러면 엄마가 거기에 말을 못 시키겠어요.", en: "And then mom can't even get a word in.", note: "말을 시키다: to start talking to someone · -겠어요: 'it seems, I bet'" },
-      { start: 26.75, end: 28.5, ko: "제가 많이 좀 톡톡거리죠?", en: "I snap at you a lot, don't I?", note: "-죠?: 'right?' (checking with the listener)" },
-      { start: 29.9, end: 35.4, ko: "근데 쟤가 이제 밖에서 이제 힘드니까~ 톡톡거려도 이해는 하죠.", en: "But she's having a hard time out there~ so I understand, even if she snaps.", note: "-아도: 'even if' · 쟤: 'that kid' (talking about her daughter)" },
+      { start: 26.75, end: 28.5, ko: "제가 많이 좀 툭툭거리죠?", en: "I snap at you a lot, don't I?", note: "-죠?: 'right?' (checking with the listener)" },
+      { start: 31.8, end: 35.4, ko: "밖에서 힘드니까~ 툭툭거려도 이해는 하죠.", en: "She's having a hard time out there~ so I understand, even if she snaps.", note: "-아도: 'even if' · -(으)니까: because" },
       { start: 35.4, end: 37.4, ko: "쟤 마음은 나밖에 없단 걸 알지.", en: "I know that in her heart, I'm all she has.", note: "-단 걸: short for -다는 것을" },
       { start: 38.6, end: 41.1, ko: "왜 그러세요~? 울고 있어요?", en: "What's wrong~? Are you crying?", note: "왜 그러세요?: polite 'what's wrong?'" },
       { start: 43.4, end: 45.9, ko: "가비야 사랑해~ 생일 축하하고", en: "Gabi, I love you~ Happy birthday, and", note: "-고: 'and' (linking two actions)" },
@@ -82,7 +82,7 @@ window.LESSONS = [
     poster: "videos/antman.jpg",
     sentences: [
       { start: 0.0,  end: 3.75, ko: "근데 저 앤트맨 처음 나왔을 때 스파이더맨처럼 개미에 물려서 능력을 얻은 히어로인가 생각했거든요.", en: "When Ant-Man first came out, I thought he got his powers from an ant bite, like Spider-Man.", note: "-거든요: gives background or a reason · N처럼: like N" },
-      { start: 3.7,  end: 5.55, ko: "생각해 보니까 그게 아니어서 천만다행임.", en: "Thank god that's not how it went.", note: "-임: internet-style ending (= -이다) · 천만다행: a huge relief" },
+      { start: 3.7,  end: 5.55, ko: "생각해 보니까 그게 아니어서 천만다행이었던 거.", en: "Thinking about it, it's a huge relief that's not how it went.", note: "-었던 거: trailing casual ending ('it was…') · 천만다행: a huge relief" },
       { start: 5.5,  end: 7.15, ko: "진짜 그랬으면 영화가 어땠을지 상상해 보세요.", en: "Imagine what the movie would've been like if he did.", note: "-았으면: 'if (it had)…' · -을지: 'what it would be'" },
       { start: 7.1,  end: 8.55, ko: "나 앤트맨, 드디어 널 잡으러 왔어.", en: "I'm Ant-Man. I'm finally here to get you.", note: "-(으)러 오다: to come in order to do something" },
       { start: 8.5,  end: 9.9,  ko: "멍청한 자식. 네 발밑을 보라고.", en: "You idiot. Look under your feet.", note: "-라고: repeating a command for emphasis (rude tone)" },
@@ -101,7 +101,7 @@ window.LESSONS = [
     sentences: [
       { start: 0.0,  end: 1.35, ko: "제가 저번에도 한번 말씀드렸지만", en: "As I mentioned once before,", note: "말씀드리다: humble form of 말하다 (to say) · -지만: but" },
       { start: 1.35, end: 2.45, ko: "뭐 하다가 안 됐어.", en: "Say you tried something and it didn't work out.", note: "-다가: 'while doing… (then something happened)'" },
-      { start: 2.45, end: 5.15, ko: "그러면 무조건 \"어휴, 내 잘못인데 내가 좀 더 잘해야지.\"", en: "Then you always go, \"Ugh, it's my fault. I should do better.\"", note: "-아야지: telling yourself you should do something" },
+      { start: 2.45, end: 5.15, ko: "그러면 무조건 \"내 잘못인데 내가 좀 더 잘해야지.\"", en: "Then you always go, \"It's my fault. I should do better.\"", note: "-아야지: telling yourself you should do something" },
       { start: 5.15, end: 6.55, ko: "아니에요! 남의 잘못이에요.", en: "No! It's someone else's fault.", note: "남: other people · 잘못: fault, mistake" },
       { start: 6.55, end: 7.25, ko: "내 탓이 아니야!", en: "It's not my fault!", note: "탓: blame, fault · N이 아니다: is not N" },
       { start: 7.25, end: 8.85, ko: "만약에 계속 내 탓을 하잖아요?", en: "If you keep blaming yourself,", note: "-잖아요?: used here to set up a situation ('say you…')" },
@@ -135,7 +135,7 @@ window.LESSONS = [
       { start: 18.7, end: 22.6, ko: "이는 한 사람의 개발자가 프로그래밍부터 아트까지 전부 혼자 할 줄 알아야 하고", en: "which means one developer has to handle everything alone, from programming to art,", note: "-(으)ㄹ 줄 알다: to know how to · N부터 N까지: from N to N" },
       { start: 22.6, end: 26.0, ko: "계속 참신한 아이디어를 떠올려야 하며 꾸준히 성실해야 가능한 구조임", en: "keep coming up with fresh ideas, and stay consistently diligent.", note: "-며: 'and' (written style) · -임: summary-style ending" },
       { start: 26.0, end: 29.7, ko: "게다가 그런 능력과 열정이 있는 개발자를 4명이나 모아야 가능한 일이었기에", en: "On top of that, you'd need to gather four such skilled, passionate developers,", note: "-이나: 'as many as' (stresses a large number) · -기에: because (written)" },
-      { start: 29.7, end: 34.4, ko: "수많은 인디 개발자들이 이 게임사를 모토로 삼았지만 실제로 따라 한 곳은 거의 없음", en: "so although countless indie devs took them as a model, almost none actually followed.", note: "N(으)로 삼다: to take as N · -음: summary-style ending" }
+      { start: 29.7, end: 34.4, ko: "수많은 인디 개발자들이 이 게임사를 모토로 삼기도 했지만 실제로 따라 한 사례는 거의 없다고.", en: "so plenty of indie devs took them as a model, but apparently almost no one actually followed.", note: "N(으)로 삼다: to take as N · -기도 하다: 'did (also/indeed)' · -다고: trailing 'they say'" }
     ]
   },
   {
