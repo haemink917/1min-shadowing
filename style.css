@@ -83,6 +83,7 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; background: 
 .info { position: absolute; z-index: 3; left: 14px; right: 84px; bottom: calc(env(safe-area-inset-bottom) + 26px); }
 .info h2 { margin: 0; font-size: 15px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .info p { margin: 3px 0 0; font-size: 12.5px; color: rgba(255,255,255,.75); }
+.info .src { font-size: 11px; color: rgba(255,255,255,.55); }
 
 /* 문장 진행 바 */
 .segbar {

@@ -84,7 +84,7 @@
           <button data-act="en"><span class="ic"><span class="txt-ic">EN</span></span><span class="lbl">번역</span></button>
           <button data-act="list"><span class="ic">${ICON.list}</span><span class="lbl">문장</span></button>
         </aside>
-        <div class="info"><h2>${lesson.title}</h2><p>${lesson.subtitle} · ${lesson.level}</p></div>
+        <div class="info"><h2>${lesson.title}</h2><p>${lesson.subtitle} · ${lesson.level}</p>${lesson.source ? `<p class="src">출처 ${lesson.source}</p>` : ""}</div>
         <div class="segbar">${lesson.sentences.map(() => "<span></span>").join("")}</div>`;
       const r = {
         i, lesson, el,
@@ -103,7 +103,7 @@
       el.querySelector(".cap-nav").onclick = (e) => {
         const b = e.target.closest("button"); if (b) stepSentence(+b.dataset.nav);
       };
-      r.ready = prepareMedia(r);
+      r.ready = null; // 화면에 가까워지면 받기 시작 (ensureMedia)
       reels.push(r);
       els.feed.appendChild(el);
     });
@@ -151,6 +151,8 @@
     syncRail();
     paintDone();
     els.feedPos.textContent = `${r.i + 1} / ${reels.length}`;
+    ensureMedia(r);
+    if (reels[r.i + 1]) ensureMedia(reels[r.i + 1]); // 다음 영상 미리 받기
     r.ready.then(() => {
       if (state.active !== r) return;
       r.video.currentTime = 0;
@@ -293,6 +295,7 @@
   // 영상 파일을 통째로 받아서 (1) blob URL로 재생하고 (2) 소리를 디코딩해 둠.
   // blob URL은 어떤 서버에서든 원하는 시점으로 이동(seek)이 되고,
   // 원어민 억양 분석에도 같은 파일을 재사용해요.
+  function ensureMedia(r) { return (r.ready ||= prepareMedia(r)); }
   async function prepareMedia(r) {
     const lesson = r.lesson;
     try {
