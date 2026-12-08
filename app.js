@@ -1,4 +1,4 @@
-/* 1분 한국어 · 숏폼 쉐도잉 프로토타입 (세로 피드 UI)
+/* 1 min Korean (1분 한국어) · 숏폼 쉐도잉 프로토타입 (세로 피드 UI)
  *
  * 화면 구성
  *  - 세로 전체화면 피드. 아래로 스와이프하면 다음 영상 (CSS scroll-snap)
@@ -118,7 +118,7 @@
     const end = document.createElement("section");
     end.className = "reel end";
     end.innerHTML = `<div class="end-inner">
-        <span class="logo big"><b>1분</b> 한국어</span>
+        <span class="logo big"><b>1 min</b> Korean</span>
         <h2>That's all for today!</h2>
         <p class="end-stats"></p>
         <p>New clips are coming soon.<br>Got a minute? Tell us how it went.</p>
