@@ -141,6 +141,11 @@
           deactivateAll();
           els.feedPos.textContent = "";
           updateEndStats();
+          // 마지막 카드에 도착하면 피드백 창을 바로 띄움 (아직 안 보냈고, 이번 방문에 처음일 때만)
+          if (!autoFeedbackShown && !store.get("1min:feedbackSent", false)) {
+            autoFeedbackShown = true;
+            setTimeout(() => { if (!state.active) openFeedback(); }, 350);
+          }
         }
       }
     }, { root: els.feed, threshold: 0.6 });
@@ -305,6 +310,7 @@
   /* ---------- 피드백 (마지막 카드) ---------- */
   els.feedbackSheet = $("feedbackSheet");
   const fbForm = $("feedbackForm"), fbThanks = $("fbThanks"), fbError = $("fbError");
+  let autoFeedbackShown = false;
   function passedCount() {
     let passed = 0, total = 0;
     for (const l of window.LESSONS) { passed += doneSet(l.id).size; total += l.sentences.length; }
@@ -672,6 +678,12 @@
 
   document.addEventListener("keydown", (e) => {
     if (!state.started) return;
+    // 입력칸(피드백 의견 등)에서 타이핑 중이면 단축키를 쓰지 않음 — 스페이스·글자가 그대로 입력되도록
+    const t = e.target;
+    if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) {
+      if (e.key === "Escape") { t.blur(); closeSheets(); }
+      return;
+    }
     const h = els.feed.clientHeight;
     if (e.code === "ArrowDown") { e.preventDefault(); els.feed.scrollBy({ top: h, behavior: "smooth" }); }
     if (e.code === "ArrowUp") { e.preventDefault(); els.feed.scrollBy({ top: -h, behavior: "smooth" }); }
