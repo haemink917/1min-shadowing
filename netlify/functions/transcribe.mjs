@@ -19,9 +19,13 @@ const json = (body, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 
 export default async (req) => {
+  const key = process.env.OPENAI_API_KEY;
+  // 브라우저로 이 주소를 열면 상태 확인용 정보를 보여줌 (키 값 자체는 절대 안 보여줌)
+  if (req.method === "GET") {
+    return json({ ok: true, keyConfigured: !!key, model: process.env.TRANSCRIBE_MODEL || "gpt-4o-mini-transcribe" });
+  }
   if (req.method !== "POST") return json({ error: "method_not_allowed" }, 405);
 
-  const key = process.env.OPENAI_API_KEY;
   if (!key) return json({ error: "not_configured" }, 503);
 
   // 같은 사이트(배포 주소)에서 보낸 요청만 허용
@@ -58,9 +62,12 @@ export default async (req) => {
     return json({ error: "upstream_unreachable" }, 502);
   }
   if (!res.ok) {
-    const detail = (await res.text()).slice(0, 300);
-    console.error("transcription failed", res.status, detail);
-    return json({ error: "upstream", status: res.status }, 502);
+    const detail = await res.text();
+    console.error("transcription failed", res.status, detail.slice(0, 300));
+    // OpenAI 오류 코드만 전달 (예: insufficient_quota = 잔액 부족, invalid_api_key = 키 오류)
+    let code = "";
+    try { code = JSON.parse(detail).error?.code || JSON.parse(detail).error?.type || ""; } catch {}
+    return json({ error: "upstream", status: res.status, code }, 502);
   }
   const data = await res.json();
   return json({ text: (data.text || "").trim() });

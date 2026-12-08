@@ -352,9 +352,11 @@
   const IS_ANDROID = /Android/i.test(navigator.userAgent);
   const USE_BROWSER_SR = !!SR && !IS_ANDROID;
   let serverSTT = true; // 서버가 없다고 확인되면(로컬 실행 등) false로 바꿔서 다시 안 부름
+  let sttError = "";     // 마지막 받아쓰기 실패 이유 (화면에 작게 표시)
 
   async function transcribe(blob) {
     if (!serverSTT) return null;
+    sttError = "";
     try {
       const res = await fetch("api/transcribe", {
         method: "POST",
@@ -362,12 +364,18 @@
         body: blob,
         signal: AbortSignal.timeout ? AbortSignal.timeout(20000) : undefined,
       });
-      if (res.status === 404 || res.status === 405 || res.status === 501 || res.status === 503) { serverSTT = false; return null; }
-      if (!res.ok) return null;
+      if (!res.ok) {
+        let info = {};
+        try { info = await res.json(); } catch {}
+        sttError = [res.status, info.error, info.code].filter(Boolean).join(" · ");
+        if (res.status === 404 || res.status === 405 || res.status === 501) serverSTT = false;
+        return null;
+      }
       const data = await res.json();
       return typeof data.text === "string" ? data.text : null;
     } catch (e) {
       console.warn("transcribe failed", e);
+      sttError = e.name === "TimeoutError" ? "timeout" : "network";
       return null;
     }
   }
@@ -502,7 +510,11 @@
   const esc = (t) => t.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
   function renderDiff(target, heard) {
     const a = norm(target), b = norm(heard);
-    if (heard == null) { els.diff.innerHTML = `<span class="muted">Speech recognition isn't available right now. You can still compare by listening below.</span>`; return null; }
+    if (heard == null) {
+      els.diff.innerHTML = `<span class="muted">Speech recognition isn't available right now. You can still compare by listening below.</span>`
+        + (sttError ? `<small class="heard">(${esc(sttError)})</small>` : "");
+      return null;
+    }
     if (!b) { els.diff.innerHTML = `<span class="muted">We couldn't quite hear you. Try again a little louder?</span>`; return 0; }
     const { hit, len } = lcsMarks(a, b);
     let k = 0, html = "";
