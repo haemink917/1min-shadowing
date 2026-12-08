@@ -48,7 +48,12 @@ export default async (req) => {
   form.append("model", process.env.TRANSCRIBE_MODEL || "gpt-4o-mini-transcribe");
   form.append("language", "ko");
   form.append("response_format", "json");
-  // 정답 문장을 힌트로 주지 않아요: 주면 틀리게 말해도 정답처럼 받아 적을 수 있어서요.
+  // 단어 힌트: 영상에 나오는 고유명사·드문 단어 목록만 받아서 prompt로 넘김.
+  // 정답 문장 전체는 주지 않아요: 주면 틀리게 말해도 정답처럼 받아 적을 수 있어서요.
+  let hint = "";
+  try { hint = decodeURIComponent(req.headers.get("x-hint") || ""); } catch {}
+  hint = hint.replace(/[^\p{L}\p{N} ,·-]/gu, "").slice(0, 200).trim();
+  if (hint) form.append("prompt", `다음 단어가 나올 수 있어요: ${hint}`);
 
   let res;
   try {

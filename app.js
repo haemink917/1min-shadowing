@@ -354,13 +354,17 @@
   let serverSTT = true; // 서버가 없다고 확인되면(로컬 실행 등) false로 바꿔서 다시 안 부름
   let sttError = "";     // 마지막 받아쓰기 실패 이유 (화면에 작게 표시)
 
-  async function transcribe(blob) {
+  async function transcribe(blob, vocab) {
     if (!serverSTT) return null;
     sttError = "";
     try {
       const res = await fetch("api/transcribe", {
         method: "POST",
-        headers: { "content-type": blob.type || "audio/webm" },
+        headers: {
+          "content-type": blob.type || "audio/webm",
+          // 받아쓰기 힌트 (헤더는 영문만 되니까 인코딩해서 보냄)
+          ...(vocab && vocab.length ? { "x-hint": encodeURIComponent(vocab.join(", ")) } : {}),
+        },
         body: blob,
         signal: AbortSignal.timeout ? AbortSignal.timeout(20000) : undefined,
       });
@@ -474,7 +478,7 @@
 
   async function finishRecording(sess, blob) {
     if (sess.cancelled) return;
-    const serverText = transcribe(blob); // 서버 받아쓰기와 예비 인식 마무리를 동시에 기다림
+    const serverText = transcribe(blob, state.active?.lesson.vocab); // 서버 받아쓰기와 예비 인식 마무리를 동시에 기다림
     for (let i = 0; i < 25 && !sess.recogDone; i++) await new Promise((r) => setTimeout(r, 100));
     const fromServer = await serverText;
     if (sess.cancelled) return;
@@ -490,41 +494,30 @@
     showResult(sess.idx, heard);
   }
 
-  /* ---------- 결과: 문장 비교 (LCS) ---------- */
-  const norm = (t) => (t || "").replace(/[^0-9a-zA-Z가-힣]/g, "");
-  function lcsMarks(a, b) {
-    const n = a.length, m = b.length;
-    const dp = Array.from({ length: n + 1 }, () => new Uint16Array(m + 1));
-    for (let i = n - 1; i >= 0; i--)
-      for (let j = m - 1; j >= 0; j--)
-        dp[i][j] = a[i] === b[j] ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1]);
-    const hit = new Array(n).fill(false);
-    let i = 0, j = 0;
-    while (i < n && j < m) {
-      if (a[i] === b[j]) { hit[i] = true; i++; j++; }
-      else if (dp[i + 1][j] >= dp[i][j + 1]) i++;
-      else j++;
-    }
-    return { hit, len: dp[0][0] };
-  }
+  /* ---------- 결과: 문장 비교 (자모 단위, textscore.js) ---------- */
   const esc = (t) => t.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
   function renderDiff(target, heard) {
-    const a = norm(target), b = norm(heard);
     if (heard == null) {
       els.diff.innerHTML = `<span class="muted">Speech recognition isn't available right now. You can still compare by listening below.</span>`
         + (sttError ? `<small class="heard">(${esc(sttError)})</small>` : "");
       return null;
     }
-    if (!b) { els.diff.innerHTML = `<span class="muted">We couldn't quite hear you. Try again a little louder?</span>`; return 0; }
-    const { hit, len } = lcsMarks(a, b);
+    const r = window.TextScore.compare(target, heard);
+    if (r.empty) { els.diff.innerHTML = `<span class="muted">We couldn't quite hear you. Try again a little louder?</span>`; return 0; }
+    // 원문(띄어쓰기·문장부호 포함)을 보여주면서 글자마다 맞음/일부/틀림 표시
     let k = 0, html = "";
     for (const ch of target) {
-      if (norm(ch)) { html += `<span class="${hit[k] ? "ok" : "miss"}">${esc(ch)}</span>`; k++; }
+      if (window.TextScore.keep(ch)) { html += `<span class="${r.marks[k]}">${esc(ch)}</span>`; k++; }
       else html += esc(ch);
     }
     html += `<small class="heard">We heard: “${esc(heard)}”</small>`;
+    // 무엇이 달랐는지 (점수가 너무 낮으면 다른 문장을 말한 것이라 팁이 의미 없음)
+    if (r.score >= 40 && r.tips.length) {
+      html += `<ul class="tips">` + r.tips.map((t) =>
+        `<li><b>${esc(t.target)}</b> sounded like <b>${esc(t.heard)}</b> <span>${esc(t.diffs.join(" · "))}</span></li>`).join("") + `</ul>`;
+    }
     els.diff.innerHTML = html;
-    return Math.round((2 * len / (a.length + b.length)) * 100);
+    return r.score;
   }
 
   /* ---------- 결과: 억양(피치) 비교 — scoring.js ---------- */

@@ -8,6 +8,7 @@
 window.LESSONS = [
   {
     id: "pepero-day",
+    vocab: ["빼빼로", "선화", "여보", "보쌈", "막국수", "서프라이즈", "웃음꽃", "퍼스널 컬러", "찰떡"], // 받아쓰기 힌트: 틀리기 쉬운 고유명사·드문 단어만 (문장 전체는 X)
     title: "안 챙기기로 했던 빼빼로 데이",
     subtitle: "Couple vlog · A surprise Pepero Day gift",
     level: "Beginner–Intermediate · Casual speech",
@@ -47,6 +48,7 @@ window.LESSONS = [
   },
   {
     id: "birthday-call",
+    vocab: ["가비", "가비야", "서른셋", "서른네 살", "툭툭거리다", "처져 가지고"], // 받아쓰기 힌트: 틀리기 쉬운 고유명사·드문 단어만 (문장 전체는 X)
     title: "청취자들 다 울린 역대급 생일 몰카",
     subtitle: "Radio · Mom's surprise birthday call",
     level: "Intermediate · Polite + casual",
@@ -75,6 +77,7 @@ window.LESSONS = [
   },
   {
     id: "antman",
+    vocab: ["앤트맨", "스파이더맨", "히어로", "천만다행"], // 받아쓰기 힌트: 틀리기 쉬운 고유명사·드문 단어만 (문장 전체는 X)
     title: "앤트맨이 개미한테 물려서 능력을 얻었다면?",
     subtitle: "Meme · Solo comedy skit",
     level: "Beginner–Intermediate · Fast casual speech",
@@ -93,6 +96,7 @@ window.LESSONS = [
   },
   {
     id: "blame-others",
+    vocab: ["남 탓", "내 탓", "남의 잘못", "스스로에게"], // 받아쓰기 힌트: 틀리기 쉬운 고유명사·드문 단어만 (문장 전체는 X)
     title: "남 탓이오",
     subtitle: "Interview · A professor's life advice",
     level: "Intermediate · Polite + casual mixed",
@@ -119,6 +123,7 @@ window.LESSONS = [
   },
   {
     id: "indie-studio",
+    vocab: ["인디 개발사", "인디 게임사", "소크팝 콜렉티브", "네덜란드", "퀄리티", "모토"], // 받아쓰기 힌트: 틀리기 쉬운 고유명사·드문 단어만 (문장 전체는 X)
     title: "매달 게임을 찍어내는 미친 인디게임사",
     subtitle: "Games · Narration",
     level: "Upper-Intermediate · Casual narration",
@@ -140,6 +145,7 @@ window.LESSONS = [
   },
   {
     id: "wedding-custom",
+    vocab: ["발바닥", "새댁", "새색시", "새신랑", "신랑", "제수씨"], // 받아쓰기 힌트: 틀리기 쉬운 고유명사·드문 단어만 (문장 전체는 X)
     title: "한국에 이런 풍습이 진짜 있었다고?!",
     subtitle: "Culture · Beating the groom's feet & a housewarming song",
     level: "Intermediate · Polite + casual mixed",
@@ -164,6 +170,7 @@ window.LESSONS = [
   },
   {
     id: "stardew-tapper",
+    vocab: ["수액", "수액 채취기", "채집", "성장 촉진제", "비료", "술통", "사기적인"], // 받아쓰기 힌트: 틀리기 쉬운 고유명사·드문 단어만 (문장 전체는 X)
     title: "반드시 수액채취기를 만들어야 하는 이유",
     subtitle: "Game tips · Stardew Valley",
     level: "Intermediate · Fast narration",
@@ -183,6 +190,7 @@ window.LESSONS = [
   },
   {
     id: "salt-farm",
+    vocab: ["절임배추", "폐염수", "김장철", "괴산", "충북", "도랑", "개울물", "소금기", "배춧잎"], // 받아쓰기 힌트: 틀리기 쉬운 고유명사·드문 단어만 (문장 전체는 X)
     title: "바다 없는 산골에 염전이 있습니다",
     subtitle: "Documentary · Turning 800 tons of cabbage brine into salt (first minute)",
     level: "Upper-Intermediate · News/documentary narration",
