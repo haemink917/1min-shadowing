@@ -21,7 +21,7 @@
     recStop: $("recStop"), recCancel: $("recCancel"),
     listSheet: $("listSheet"), sentenceList: $("sentenceList"),
     resultSheet: $("resultSheet"), resultTarget: $("resultTarget"),
-    scoreText: $("scoreText"), scorePitch: $("scorePitch"), diff: $("diff"), pitch: $("pitch"),
+    scoreText: $("scoreText"), diff: $("diff"), pitch: $("pitch"),
     playNative: $("playNative"), playMine: $("playMine"), playBoth: $("playBoth"),
     retryBtn: $("retryBtn"), nextSentBtn: $("nextSentBtn"), scrim: $("scrim"), toast: $("toast"),
   };
@@ -345,7 +345,32 @@
   }
 
   /* ---------- 따라 말하기: 듣기 → 녹음 → 결과 ---------- */
+  // 받아쓰기는 서버(/api/transcribe → OpenAI)가 주로 맡아요.
+  // 브라우저 내장 음성 인식은 데스크톱에서만 예비로 같이 돌려요:
+  // 안드로이드 Chrome은 녹음과 음성 인식이 동시에 마이크를 못 써서, 같이 켜면 인식 결과가 비어 버려요.
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const IS_ANDROID = /Android/i.test(navigator.userAgent);
+  const USE_BROWSER_SR = !!SR && !IS_ANDROID;
+  let serverSTT = true; // 서버가 없다고 확인되면(로컬 실행 등) false로 바꿔서 다시 안 부름
+
+  async function transcribe(blob) {
+    if (!serverSTT) return null;
+    try {
+      const res = await fetch("api/transcribe", {
+        method: "POST",
+        headers: { "content-type": blob.type || "audio/webm" },
+        body: blob,
+        signal: AbortSignal.timeout ? AbortSignal.timeout(20000) : undefined,
+      });
+      if (res.status === 404 || res.status === 405 || res.status === 501 || res.status === 503) { serverSTT = false; return null; }
+      if (!res.ok) return null;
+      const data = await res.json();
+      return typeof data.text === "string" ? data.text : null;
+    } catch (e) {
+      console.warn("transcribe failed", e);
+      return null;
+    }
+  }
 
   async function getStream() {
     if (state.stream && state.stream.active) return state.stream;
@@ -396,13 +421,13 @@
     const chunks = [];
     const mime = ["audio/webm;codecs=opus", "audio/mp4", "audio/webm"].find((m) => MediaRecorder.isTypeSupported?.(m)) || "";
     const rec = new MediaRecorder(stream, mime ? { mimeType: mime } : undefined);
-    const sess = { rec, heard: "", recogDone: !SR, recog: null, cancelled: false, idx };
+    const sess = { rec, heard: "", recogDone: !USE_BROWSER_SR, recog: null, cancelled: false, idx };
     state.rec = sess;
     rec.ondataavailable = (e) => e.data.size && chunks.push(e.data);
     rec.onstop = () => finishRecording(sess, new Blob(chunks, { type: rec.mimeType || "audio/webm" }));
     rec.start();
 
-    if (SR) {
+    if (USE_BROWSER_SR) {
       const rg = new SR();
       rg.lang = "ko-KR"; rg.interimResults = false; rg.continuous = true; rg.maxAlternatives = 1;
       rg.onresult = (e) => { sess.heard = [...e.results].map((x) => x[0].transcript).join(" ").trim(); };
@@ -441,8 +466,12 @@
 
   async function finishRecording(sess, blob) {
     if (sess.cancelled) return;
+    const serverText = transcribe(blob); // 서버 받아쓰기와 예비 인식 마무리를 동시에 기다림
     for (let i = 0; i < 25 && !sess.recogDone; i++) await new Promise((r) => setTimeout(r, 100));
+    const fromServer = await serverText;
     if (sess.cancelled) return;
+    // 서버 결과 우선, 없으면 브라우저 인식 결과, 둘 다 없으면 null(인식 불가)
+    const heard = fromServer != null ? fromServer : (USE_BROWSER_SR ? sess.heard : null);
     if (state.myBlobUrl) URL.revokeObjectURL(state.myBlobUrl);
     state.myBlobUrl = URL.createObjectURL(blob);
     state.myBuffer = null;
@@ -450,7 +479,7 @@
     state.rec = null;
     els.recOverlay.hidden = true;
     state.mode = "result";
-    showResult(sess.idx, sess.heard);
+    showResult(sess.idx, heard);
   }
 
   /* ---------- 결과: 문장 비교 (LCS) ---------- */
@@ -473,7 +502,7 @@
   const esc = (t) => t.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
   function renderDiff(target, heard) {
     const a = norm(target), b = norm(heard);
-    if (!SR) { els.diff.innerHTML = `<span class="muted">Speech recognition isn't available in this browser (try Chrome).</span>`; return null; }
+    if (heard == null) { els.diff.innerHTML = `<span class="muted">Speech recognition isn't available right now. You can still compare by listening below.</span>`; return null; }
     if (!b) { els.diff.innerHTML = `<span class="muted">We couldn't quite hear you. Try again a little louder?</span>`; return 0; }
     const { hit, len } = lcsMarks(a, b);
     let k = 0, html = "";
@@ -486,81 +515,10 @@
     return Math.round((2 * len / (a.length + b.length)) * 100);
   }
 
-  /* ---------- 결과: 억양(피치) 비교 ---------- */
-  function downsample(x, factor) {
-    const out = new Float32Array(Math.floor(x.length / factor));
-    for (let i = 0; i < out.length; i++) {
-      let s = 0; for (let k = 0; k < factor; k++) s += x[i * factor + k];
-      out[i] = s / factor;
-    }
-    return out;
-  }
-  // YIN 방식의 간단한 피치 추적 → Hz 배열 (무성음은 null)
-  function pitchTrack(samples, sr) {
-    const f = sr > 30000 ? 2 : 1;
-    const x = f > 1 ? downsample(samples, f) : samples;
-    const rate = sr / f;
-    const W = 1024, hop = Math.round(rate * 0.01);
-    const minLag = Math.floor(rate / 450), maxLag = Math.floor(rate / 70);
-    let peak = 0; for (const v of x) peak = Math.max(peak, Math.abs(v));
-    const gate = peak * 0.08;
-    const out = [];
-    const d = new Float32Array(maxLag + 1);
-    for (let start = 0; start + W + maxLag < x.length; start += hop) {
-      let rms = 0; for (let i = 0; i < W; i++) rms += x[start + i] ** 2;
-      rms = Math.sqrt(rms / W);
-      if (rms < gate) { out.push(null); continue; }
-      let run = 0, best = -1;
-      for (let tau = 1; tau <= maxLag; tau++) {
-        let s = 0;
-        for (let i = 0; i < W; i++) { const t = x[start + i] - x[start + i + tau]; s += t * t; }
-        run += s; d[tau] = run ? (s * tau) / run : 1;
-        if (tau >= minLag && d[tau] < 0.25 && best < 0) best = tau;
-        if (best > 0 && tau > best + 2) break;
-      }
-      if (best > 0) { while (best + 1 <= maxLag && d[best + 1] < d[best]) best++; out.push(rate / best); }
-      else out.push(null);
-    }
-    return medianSmooth(out, 5);
-  }
-  function medianSmooth(arr, k) {
-    const h = k >> 1;
-    return arr.map((v, i) => {
-      if (v == null) return null;
-      const w = arr.slice(Math.max(0, i - h), i + h + 1).filter((x) => x != null).sort((a, b) => a - b);
-      return w[w.length >> 1];
-    });
-  }
-  // 말한 구간만 잘라 0~1 시간축, 화자 중앙값 기준 반음(semitone)으로 정규화 → 길이 N
-  function contour(hz, N = 60) {
-    const idx = hz.map((v, i) => (v ? i : -1)).filter((i) => i >= 0);
-    if (idx.length < 5) return null;
-    const a = idx[0], b = idx[idx.length - 1];
-    const vals = hz.slice(a, b + 1);
-    const voiced = vals.filter(Boolean).sort((x, y) => x - y);
-    const med = voiced[voiced.length >> 1];
-    // 옥타브 오검출(±9반음 이상 튀는 값)은 버림
-    const st = vals.map((v) => { if (!v) return null; const x = 12 * Math.log2(v / med); return Math.abs(x) > 9 ? null : x; });
-    let last = null;
-    for (let i = 0; i < st.length; i++) {
-      if (st[i] != null) {
-        if (last != null && i - last > 1) for (let j = last + 1; j < i; j++) st[j] = st[last] + ((st[i] - st[last]) * (j - last)) / (i - last);
-        last = i;
-      }
-    }
-    return Array.from({ length: N }, (_, i) => {
-      const p = (i / (N - 1)) * (st.length - 1), lo = Math.floor(p), hi = Math.min(st.length - 1, lo + 1);
-      return (st[lo] ?? 0) + ((st[hi] ?? 0) - (st[lo] ?? 0)) * (p - lo);
-    });
-  }
-  function similarity(a, b) {
-    const n = a.length, ma = a.reduce((s, v) => s + v, 0) / n, mb = b.reduce((s, v) => s + v, 0) / n;
-    let num = 0, da = 0, db = 0;
-    for (let i = 0; i < n; i++) { num += (a[i] - ma) * (b[i] - mb); da += (a[i] - ma) ** 2; db += (b[i] - mb) ** 2; }
-    const r = da && db ? num / Math.sqrt(da * db) : 0;
-    return Math.round(Math.max(0, r) * 100); // 상관계수 → 0~100, 대략적인 지표
-  }
-  function drawPitch(native, mine) {
+  /* ---------- 결과: 억양(피치) 비교 — scoring.js ---------- */
+  const { pitchTrack } = window.Scoring;
+
+  function drawPitch(native, mine, message) {
     const c = els.pitch, g = c.getContext("2d");
     const W = c.width, H = c.height, pad = 14;
     g.clearRect(0, 0, W, H);
@@ -581,8 +539,7 @@
     };
     line(native, "#3ec7b6"); line(mine, "#ff3b5c");
     g.fillStyle = "#a3a3ad"; g.font = "20px sans-serif";
-    if (!native) g.fillText("Couldn't read the native pitch here (background noise)", pad, 30);
-    else if (!mine) g.fillText("Couldn't find your voice in the recording", pad, 30);
+    if (message) g.fillText(message, pad, 30);
   }
 
   function showResult(idx, heard) {
@@ -592,11 +549,21 @@
     const textScore = renderDiff(s.ko, heard);
     els.scoreText.textContent = textScore == null ? "–" : `${textScore}%`;
 
+    // 억양: 숫자 점수 없이, 말 빠르기를 맞춘(DTW) 두 곡선을 겹쳐서 보여줌.
+    // 배경음악 등으로 원어민 피치를 믿을 수 없는 문장(pitch: false)은 곡선도 숨김.
     const nb = state.native.get(r.lesson.id);
-    const nativeC = nb ? contour(pitchTrack(sliceMono(nb, s.start, s.end), nb.sampleRate)) : null;
-    const myC = state.myBuffer ? contour(pitchTrack(sliceMono(state.myBuffer, 0, state.myBuffer.duration), state.myBuffer.sampleRate)) : null;
-    els.scorePitch.textContent = nativeC && myC ? `${similarity(nativeC, myC)}%` : "–";
-    drawPitch(nativeC, myC);
+    if (s.pitch === false) {
+      drawPitch(null, null, "Not available for this line (background music in the clip)");
+    } else if (!nb) {
+      drawPitch(null, null, "Still loading the native audio…");
+    } else {
+      const nat = pitchTrack(sliceMono(nb, s.start, s.end), nb.sampleRate);
+      const mine = state.myBuffer ? pitchTrack(sliceMono(state.myBuffer, 0, state.myBuffer.duration), state.myBuffer.sampleRate) : null;
+      const cmp = mine ? window.Scoring.compare(nat, mine) : { native: window.Scoring.semitoneContour(nat), mine: null };
+      if (!cmp.native) drawPitch(null, null, "Couldn't read the native pitch for this line");
+      else if (!cmp.mine) drawPitch(cmp.native, null, "Couldn't find your voice in the recording");
+      else drawPitch(cmp.native, cmp.mine);
+    }
 
     if (textScore != null && textScore >= 80) {
       const done = doneSet(r.lesson.id); done.add(idx);
@@ -659,7 +626,7 @@
   });
 
   // 디버그·테스트용
-  window.__shadow = { pitchTrack, contour, similarity, sliceMono, state, reels };
+  window.__shadow = { sliceMono, state, reels, transcribe };
 
   buildFeed();
   requestAnimationFrame(tick);

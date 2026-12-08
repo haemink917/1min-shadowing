@@ -1,0 +1,5 @@
+# Netlify 배포 설정
+# 빌드 과정 없이 레포 그대로 올리고, netlify/functions 안의 서버 코드를 함께 배포해요.
+[build]
+  publish = "."
+  functions = "netlify/functions"

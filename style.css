@@ -144,7 +144,7 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; background: 
 .scrim[hidden], .sheet[hidden] { display: none; }
 .sheet {
   position: absolute; z-index: 15; left: 0; right: 0; bottom: 0; max-height: 80%; overflow-y: auto;
-  background: var(--sheet); border-radius: 20px 20px 0 0; padding: 8px 18px calc(env(safe-area-inset-bottom) + 22px);
+  background: var(--sheet); border-radius: 20px 20px 0 0; padding: 8px 18px calc(env(safe-area-inset-bottom) + 76px); /* 아래 76px: 호스팅 배지에 버튼이 가리지 않게 */
   animation: up .24s cubic-bezier(.2,.8,.2,1);
 }
 @keyframes up { from { transform: translateY(100%); } to { transform: none; } }
@@ -165,6 +165,7 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; background: 
 
 .result-target { font-family: "Gowun Dodum", sans-serif; font-size: 19px; margin: 12px 0 12px; line-height: 1.45; }
 .score-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.score-row.single { grid-template-columns: 1fr; }
 .score { background: #202025; border-radius: 14px; padding: 12px; text-align: center; }
 .score b { display: block; font-size: 28px; font-variant-numeric: tabular-nums; }
 .score small { font-size: 12px; color: var(--muted); }

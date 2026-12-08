@@ -87,6 +87,30 @@ python tools/align_timestamps.py --model medium      # 더 정확, 더 느림
 
 앱은 반복·따라하기 재생 때 문장 앞 0.15초, 뒤 0.25초를 더 틀어서 말이 잘리지 않게 해요. 이웃 문장과 붙어 있으면 그 문장으로 넘어가기 전에 멈춰요. 값은 `app.js`의 `PAD_START`, `PAD_END`예요.
 
+## 받아쓰기 서버 (Netlify Function)
+
+녹음은 브라우저가 하고, 받아쓰기는 `netlify/functions/transcribe.mjs`가 OpenAI 음성 인식 API로 해요.
+안드로이드 Chrome은 녹음과 브라우저 내장 음성 인식을 동시에 못 써서, 내장 인식은 데스크톱에서만 예비로 써요.
+
+Netlify → Site configuration → Environment variables:
+
+| 이름 | 값 |
+|---|---|
+| `OPENAI_API_KEY` | OpenAI API 키 (필수) |
+| `TRANSCRIBE_MODEL` | 선택, 기본 `gpt-4o-mini-transcribe` |
+
+- 같은 사이트에서 온 요청만 받고, 녹음은 1MB까지만 받아요. 그래도 OpenAI 대시보드에서 월 사용 한도를 걸어 두세요.
+- 로컬(`python3 -m http.server`)에서는 서버가 없어서 데스크톱 Chrome 내장 인식만 동작해요.
+
+## 억양 곡선
+
+`scoring.js`가 원어민과 내 목소리의 피치를 뽑아, DTW로 말 빠르기를 맞춘 뒤 곡선을 겹쳐 보여줘요.
+숫자 점수는 보여주지 않아요. 영상 소리(배경음악 등) 때문에 피치 추출이 흔들려서, 실험해 보니
+같은 문장과 다른 문장을 점수로 안정적으로 가르지 못했거든요(`tools/calibrate_intonation.mjs`).
+
+원어민 피치를 믿을 수 없는 문장은 `data/lessons.js`에 `pitch: false`가 붙어 있고 곡선을 숨겨요.
+새 영상을 추가하면 `node tools/calibrate_intonation.mjs --write`로 다시 표시해 주세요 (ffmpeg 필요).
+
 ## 알려진 한계
 
 - 억양 유사도는 대략적인 지표예요. 배경음악이 큰 구간(예: 풍습 영상 2번 문장)은 원어민 피치를 못 뽑아서 `–`로 나옵니다.

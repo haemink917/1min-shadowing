@@ -49,14 +49,14 @@
       <button class="sheet-close" data-close aria-label="Close">✕</button>
     </div>
     <p id="resultTarget" class="result-target"></p>
-    <div class="score-row">
+    <div class="score-row single">
       <div class="score"><b id="scoreText">–</b><small>Words matched</small></div>
-      <div class="score"><b id="scorePitch">–</b><small>Intonation match</small></div>
     </div>
-    <p class="mini-label">What we heard (speech recognition)</p>
+    <p class="mini-label">What we heard</p>
     <p id="diff" class="diff"></p>
+    <p class="mini-label">Intonation — do the lines rise and fall together?</p>
     <canvas id="pitch" class="pitch" width="640" height="160"></canvas>
-    <div class="legend"><span class="l-native">Native</span><span class="l-me">You</span><span class="l-note">Pitch curve · rough guide</span></div>
+    <div class="legend"><span class="l-native">Native</span><span class="l-me">You</span><span class="l-note">Lined up to your speed</span></div>
     <div class="listen">
       <button id="playNative" class="pill-btn">▶ Native</button>
       <button id="playMine" class="pill-btn">▶ Mine</button>
@@ -83,6 +83,7 @@
 </div>
 
 <script src="data/lessons.js"></script>
+<script src="scoring.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
