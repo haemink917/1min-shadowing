@@ -79,6 +79,7 @@
       <p class="fb-hp"><label>Leave this empty <input name="company" tabindex="-1" autocomplete="off"></label></p>
       <input type="hidden" name="passed">
       <input type="hidden" name="device">
+      <input type="hidden" name="ip"><!-- 서버(netlify/functions/feedback.mjs)가 채움 -->
 
       <fieldset class="fb-q">
         <legend>Overall, how did you like it?</legend>
@@ -121,11 +122,13 @@
 
       <p id="fbError" class="fb-error" hidden></p>
       <button type="submit" class="primary-btn fb-submit">Send feedback</button>
+      <p class="fb-note">We save your answers with your IP address to filter out spam and duplicate responses.</p>
     </form>
     <div id="fbThanks" class="fb-thanks" hidden>
       <p class="big">🙏</p>
       <h4>Thank you!</h4>
       <p>Your feedback helps make 1분 한국어 better.</p>
+      <button type="button" class="ghost-btn fb-again" id="fbAgain">Send another response</button>
     </div>
   </section>
   <div id="scrim" class="scrim" hidden></div>

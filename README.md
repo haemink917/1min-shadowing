@@ -128,7 +128,8 @@ Netlify → Site configuration → Environment variables:
 
 - 처음 한 번: Netlify → 사이트 → **Forms → Enable form detection**을 켜고 다시 배포해야 폼이 잡혀요.
 - 답변 보기: Netlify → **Forms → feedback**. 새 답변이 오면 메일로 받도록 설정할 수도 있어요.
-- 스팸 방지용 숨은 칸(`company`)이 있어요. 한 브라우저에서는 한 번만 보내도록 막아 뒀어요.
+- 제출은 `netlify/functions/feedback.mjs`를 거쳐요. 서버가 보낸 사람의 IP(`ip`)를 붙여서 Netlify Forms에 저장해요.
+- 여러 번 보낼 수 있어요. 중복·스팸은 IP와 숨은 칸(`company`)으로 걸러 보세요. 설문 아래에 IP를 저장한다는 안내가 있어요.
 
 ## 알려진 한계
 

@@ -141,8 +141,8 @@
           deactivateAll();
           els.feedPos.textContent = "";
           updateEndStats();
-          // 마지막 카드에 도착하면 피드백 창을 바로 띄움 (아직 안 보냈고, 이번 방문에 처음일 때만)
-          if (!autoFeedbackShown && !store.get("1min:feedbackSent", false)) {
+          // 마지막 카드에 도착하면 피드백 창을 바로 띄움 (이번 방문에 처음 도착했을 때만)
+          if (!autoFeedbackShown) {
             autoFeedbackShown = true;
             setTimeout(() => { if (!state.active) openFeedback(); }, 350);
           }
@@ -325,10 +325,11 @@
     if (sel.options.length === 1) {
       for (const l of window.LESSONS) sel.add(new Option(`${l.title} — ${l.subtitle}`, l.id));
     }
-    const sent = store.get("1min:feedbackSent", false);
-    fbForm.hidden = sent; fbThanks.hidden = !sent; fbError.hidden = true;
+    // 여러 번 보낼 수 있음. 보낸 직후가 아니면 항상 빈 설문을 보여줌
+    fbForm.hidden = false; fbThanks.hidden = true; fbError.hidden = true;
     openSheet(els.feedbackSheet);
   }
+  $("fbAgain").onclick = () => { fbThanks.hidden = true; fbForm.hidden = false; };
   fbForm.addEventListener("submit", async (e) => {
     e.preventDefault();
     const { passed, total } = passedCount();
@@ -337,14 +338,15 @@
     const btn = fbForm.querySelector(".fb-submit");
     btn.disabled = true; btn.textContent = "Sending…"; fbError.hidden = true;
     try {
-      // Netlify Forms: 사이트 루트로 urlencoded POST
-      const res = await fetch("/", {
+      // 서버 함수가 IP를 붙여서 Netlify Forms로 넘겨줌
+      const res = await fetch("api/feedback", {
         method: "POST",
         headers: { "Content-Type": "application/x-www-form-urlencoded" },
         body: new URLSearchParams(new FormData(fbForm)).toString(),
       });
       if (!res.ok) throw new Error(res.status);
-      store.set("1min:feedbackSent", true);
+      autoFeedbackShown = true;
+      fbForm.reset();
       fbForm.hidden = true; fbThanks.hidden = false;
     } catch (err) {
       fbError.textContent = "Couldn't send your feedback. Please try again in a moment.";
