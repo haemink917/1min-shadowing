@@ -121,6 +121,15 @@ Netlify → Site configuration → Environment variables:
 원어민 피치를 믿을 수 없는 문장은 `data/lessons.js`에 `pitch: false`가 붙어 있고 곡선을 숨겨요.
 새 영상을 추가하면 `node tools/calibrate_intonation.mjs --write`로 다시 표시해 주세요 (ffmpeg 필요).
 
+## 피드백 (Netlify Forms)
+
+마지막 카드의 **Share feedback**을 누르면 설문 시트가 열려요 (별점·한국어 수준·좋았던 영상·재사용 의사·의견).
+통과한 문장 수(`passed`)와 기기 종류(`device`)는 자동으로 같이 저장돼요.
+
+- 처음 한 번: Netlify → 사이트 → **Forms → Enable form detection**을 켜고 다시 배포해야 폼이 잡혀요.
+- 답변 보기: Netlify → **Forms → feedback**. 새 답변이 오면 메일로 받도록 설정할 수도 있어요.
+- 스팸 방지용 숨은 칸(`company`)이 있어요. 한 브라우저에서는 한 번만 보내도록 막아 뒀어요.
+
 ## 알려진 한계
 
 - 억양 유사도는 대략적인 지표예요. 배경음악이 큰 구간(예: 풍습 영상 2번 문장)은 원어민 피치를 못 뽑아서 `–`로 나옵니다.

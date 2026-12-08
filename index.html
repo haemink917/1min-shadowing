@@ -67,6 +67,67 @@
       <button id="nextSentBtn" class="ghost-btn">Next sentence ›</button>
     </div>
   </section>
+  <!-- 바텀시트: 피드백 (Netlify Forms — 배포할 때 이 HTML의 폼을 Netlify가 감지해요) -->
+  <section id="feedbackSheet" class="sheet" hidden>
+    <div class="sheet-grip"></div>
+    <div class="sheet-head">
+      <h3>How was 1분 한국어?</h3>
+      <button class="sheet-close" data-close aria-label="Close">✕</button>
+    </div>
+    <form id="feedbackForm" name="feedback" method="POST" data-netlify="true" netlify-honeypot="company" class="fb">
+      <input type="hidden" name="form-name" value="feedback">
+      <p class="fb-hp"><label>Leave this empty <input name="company" tabindex="-1" autocomplete="off"></label></p>
+      <input type="hidden" name="passed">
+      <input type="hidden" name="device">
+
+      <fieldset class="fb-q">
+        <legend>Overall, how did you like it?</legend>
+        <div class="stars">
+          <input type="radio" id="r5" name="rating" value="5" required><label for="r5" title="5">★</label>
+          <input type="radio" id="r4" name="rating" value="4"><label for="r4" title="4">★</label>
+          <input type="radio" id="r3" name="rating" value="3"><label for="r3" title="3">★</label>
+          <input type="radio" id="r2" name="rating" value="2"><label for="r2" title="2">★</label>
+          <input type="radio" id="r1" name="rating" value="1"><label for="r1" title="1">★</label>
+        </div>
+      </fieldset>
+
+      <fieldset class="fb-q">
+        <legend>Your Korean level</legend>
+        <div class="chips">
+          <label><input type="radio" name="level" value="Beginner"><span>Beginner</span></label>
+          <label><input type="radio" name="level" value="Intermediate"><span>Intermediate</span></label>
+          <label><input type="radio" name="level" value="Advanced"><span>Advanced</span></label>
+        </div>
+      </fieldset>
+
+      <label class="fb-q">
+        <span class="legend">Favorite clip</span>
+        <select name="favorite" id="fbFavorite"><option value="">Choose one (optional)</option></select>
+      </label>
+
+      <fieldset class="fb-q">
+        <legend>Would you use this again?</legend>
+        <div class="chips">
+          <label><input type="radio" name="again" value="Yes"><span>Yes</span></label>
+          <label><input type="radio" name="again" value="Maybe"><span>Maybe</span></label>
+          <label><input type="radio" name="again" value="No"><span>No</span></label>
+        </div>
+      </fieldset>
+
+      <label class="fb-q">
+        <span class="legend">What should we improve? Anything you liked?</span>
+        <textarea name="comments" rows="4" maxlength="2000" placeholder="Clips you'd like to see, things that felt confusing, bugs…"></textarea>
+      </label>
+
+      <p id="fbError" class="fb-error" hidden></p>
+      <button type="submit" class="primary-btn fb-submit">Send feedback</button>
+    </form>
+    <div id="fbThanks" class="fb-thanks" hidden>
+      <p class="big">🙏</p>
+      <h4>Thank you!</h4>
+      <p>Your feedback helps make 1분 한국어 better.</p>
+    </div>
+  </section>
   <div id="scrim" class="scrim" hidden></div>
 
   <!-- 처음 시작 (소리 자동재생 허용을 위해 한 번 탭 필요) -->

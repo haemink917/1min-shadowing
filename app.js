@@ -120,10 +120,16 @@
     end.innerHTML = `<div class="end-inner">
         <span class="logo big"><b>1분</b> 한국어</span>
         <h2>That's all for today!</h2>
-        <p>New clips are coming soon.<br>Scroll back up to keep practicing.</p>
-        <button class="primary-btn" id="backTop">Back to the first clip</button></div>`;
+        <p class="end-stats"></p>
+        <p>New clips are coming soon.<br>Got a minute? Tell us how it went.</p>
+        <div class="end-actions">
+          <button class="primary-btn" id="fbOpen">Share feedback</button>
+          <button class="ghost-btn" id="backTop">Back to the first clip</button>
+        </div></div>`;
     els.feed.appendChild(end);
     end.querySelector("#backTop").onclick = () => els.feed.scrollTo({ top: 0, behavior: "smooth" });
+    end.querySelector("#fbOpen").onclick = openFeedback;
+    els.endStats = end.querySelector(".end-stats");
 
     // 화면의 60% 이상 보이는 릴을 활성화
     const io = new IntersectionObserver((entries) => {
@@ -134,6 +140,7 @@
         else { // 마지막 카드
           deactivateAll();
           els.feedPos.textContent = "";
+          updateEndStats();
         }
       }
     }, { root: els.feed, threshold: 0.6 });
@@ -288,12 +295,58 @@
   }
   function closeSheets(silent) {
     const wasResult = !els.resultSheet.hidden;
-    els.listSheet.hidden = true; els.resultSheet.hidden = true; els.scrim.hidden = true;
+    els.listSheet.hidden = true; els.resultSheet.hidden = true; els.feedbackSheet.hidden = true; els.scrim.hidden = true;
     stopAudio();
     if (wasResult && state.mode === "result") state.mode = "watch";
     if (!silent && state.mode === "watch") play();
   }
   els.scrim.onclick = () => closeSheets();
+
+  /* ---------- 피드백 (마지막 카드) ---------- */
+  els.feedbackSheet = $("feedbackSheet");
+  const fbForm = $("feedbackForm"), fbThanks = $("fbThanks"), fbError = $("fbError");
+  function passedCount() {
+    let passed = 0, total = 0;
+    for (const l of window.LESSONS) { passed += doneSet(l.id).size; total += l.sentences.length; }
+    return { passed, total };
+  }
+  function updateEndStats() {
+    const { passed, total } = passedCount();
+    els.endStats.innerHTML = passed ? `You passed <b>${passed}</b> of ${total} sentences 🎉` : "";
+  }
+  function openFeedback() {
+    const sel = $("fbFavorite");
+    if (sel.options.length === 1) {
+      for (const l of window.LESSONS) sel.add(new Option(`${l.title} — ${l.subtitle}`, l.id));
+    }
+    const sent = store.get("1min:feedbackSent", false);
+    fbForm.hidden = sent; fbThanks.hidden = !sent; fbError.hidden = true;
+    openSheet(els.feedbackSheet);
+  }
+  fbForm.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const { passed, total } = passedCount();
+    fbForm.elements.passed.value = `${passed}/${total}`;
+    fbForm.elements.device.value = /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent) ? "mobile" : "desktop";
+    const btn = fbForm.querySelector(".fb-submit");
+    btn.disabled = true; btn.textContent = "Sending…"; fbError.hidden = true;
+    try {
+      // Netlify Forms: 사이트 루트로 urlencoded POST
+      const res = await fetch("/", {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: new URLSearchParams(new FormData(fbForm)).toString(),
+      });
+      if (!res.ok) throw new Error(res.status);
+      store.set("1min:feedbackSent", true);
+      fbForm.hidden = true; fbThanks.hidden = false;
+    } catch (err) {
+      fbError.textContent = "Couldn't send your feedback. Please try again in a moment.";
+      fbError.hidden = false;
+    } finally {
+      btn.disabled = false; btn.textContent = "Send feedback";
+    }
+  });
   document.querySelectorAll("[data-close]").forEach((b) => (b.onclick = () => closeSheets()));
 
   function openList() {
